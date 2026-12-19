@@ -88,7 +88,7 @@
       zone.addEventListener('keydown', e => {
         if (e.target !== zone || !e.key.startsWith('Arrow')) return;
         const map = {ArrowLeft:'left', ArrowRight:'right', ArrowUp:'top', ArrowDown:'bottom'};
-        if (map[e.key]) { e.preventDefault(); cues[map[e.key]].click(); }
+        if (map[e.key] && !cues[map[e.key]].hidden) { e.preventDefault(); cues[map[e.key]].click(); }
       });
       bindPan(zone);
       const tab = button(`${name} speelgebied`, '', 'table-tab');
@@ -141,9 +141,25 @@
     const item = frames.get(key);
     if (!item) return;
     const {zone, frame, cues} = item;
-    const edges = {left: zone.scrollLeft > 2, top: zone.scrollTop > 2,
-      right: zone.scrollWidth - zone.clientWidth - zone.scrollLeft > 2,
-      bottom: zone.scrollHeight - zone.clientHeight - zone.scrollTop > 2};
+    // Scrollable padding and invisible grid placeholders are not playable space.
+    const rect = zone.getBoundingClientRect();
+    const left = rect.left + zone.clientLeft, top = rect.top + zone.clientTop;
+    const right = left + zone.clientWidth, bottom = top + zone.clientHeight;
+    const edges = {left:false, top:false, right:false, bottom:false};
+    if (zone.clientWidth && zone.clientHeight) {
+      for (const cell of zone.querySelectorAll('.cell:not(.void-cell), .root-cell:not(.void-cell)')) {
+        if (!cell.getClientRects().length || getComputedStyle(cell).visibility === 'hidden') continue;
+        const b = cell.getBoundingClientRect();
+        edges.left ||= b.left < left - 2;
+        edges.right ||= b.right > right + 2;
+        edges.top ||= b.top < top - 2;
+        edges.bottom ||= b.bottom > bottom + 2;
+      }
+      edges.left &&= zone.scrollLeft > 2;
+      edges.top &&= zone.scrollTop > 2;
+      edges.right &&= zone.scrollWidth - zone.clientWidth - zone.scrollLeft > 2;
+      edges.bottom &&= zone.scrollHeight - zone.clientHeight - zone.scrollTop > 2;
+    }
     for (const [dir, more] of Object.entries(edges)) {
       cues[dir].hidden = !more || !zone.clientWidth;
       frame.classList.toggle(`more-${dir}`, more);
