@@ -2,6 +2,10 @@
   "name": "locus",
   "version": "1.0.0",
   "private": true,
-  "scripts": { "test": "node tests/world-table.cjs" },
+  "scripts": {
+    "test": "node tests/world-table.cjs && node tests/citadel-touch.cjs && node tests/campaign.cjs",
+    "balance": "node tests/balance.cjs",
+    "playtest": "node tests/first-level.cjs"
+  },
   "devDependencies": { "playwright": "1.62.1" }
 }

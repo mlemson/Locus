@@ -5898,137 +5898,6 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 		align-items: start;
 	}
 
-	/* Pre-world deck picker modal */
-	.preworld-pick-header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 12px;
-	}
-	.preworld-pick-budget {
-		font-weight: 700;
-		color: rgba(32,40,68,0.7);
-		background: rgba(40,55,120,0.08);
-		border-radius: 999px;
-		padding: 6px 12px;
-	}
-	.preworld-pick-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-		gap: 14px;
-		margin-top: 12px;
-		max-height: 60vh;
-		overflow: auto;
-		scrollbar-width: thin;
-		scrollbar-color: rgba(80,110,200,0.45) rgba(30,36,58,0.12);
-	}
-	.preworld-pick-grid::-webkit-scrollbar {
-		width: 10px;
-	}
-	.preworld-pick-grid::-webkit-scrollbar-track {
-		background: rgba(30,36,58,0.12);
-		border-radius: 999px;
-	}
-	.preworld-pick-grid::-webkit-scrollbar-thumb {
-		background: linear-gradient(180deg, rgba(110,140,255,0.85), rgba(80,110,200,0.75));
-		border-radius: 999px;
-		border: 2px solid rgba(30,36,58,0.12);
-	}
-	.preworld-pick-grid::-webkit-scrollbar-thumb:hover {
-		background: linear-gradient(180deg, rgba(130,160,255,0.95), rgba(90,120,220,0.9));
-	}
-	.preworld-pick-item {
-		border: 1px solid rgba(40,55,120,0.14);
-		background: rgba(255,255,255,0.96);
-		border-radius: 14px;
-		padding: 10px;
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-		cursor: pointer;
-		transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-		position: relative;
-	}
-	.preworld-pick-item.selected {
-		border-color: rgba(55,110,255,0.95);
-		box-shadow: 0 14px 26px rgba(55,90,190,0.32), 0 0 0 2px rgba(80,130,255,0.35);
-		background: linear-gradient(180deg, rgba(235,242,255,0.98), rgba(255,255,255,0.92));
-		transform: translateY(-2px);
-	}
-	.preworld-pick-item.selected::after {
-		content: '✓ Geselecteerd';
-		position: absolute;
-		top: 8px;
-		right: 8px;
-		font-size: 0.7rem;
-		font-weight: 800;
-		letter-spacing: 0.02em;
-		padding: 4px 8px;
-		border-radius: 999px;
-		background: rgba(60,120,255,0.95);
-		color: #fff;
-		box-shadow: 0 6px 14px rgba(40,70,160,0.35);
-		z-index: 3;
-	}
-	.preworld-pick-item.selected .preworld-pick-card {
-		box-shadow: 0 10px 18px rgba(30,50,120,0.25);
-		transform: translateZ(0);
-	}
-	.preworld-pick-item.disabled {
-		opacity: 0.45;
-		cursor: not-allowed;
-	}
-	.preworld-cost {
-		position: absolute;
-		top: 8px;
-		left: 8px;
-		font-size: 0.75rem;
-		font-weight: 700;
-		background: linear-gradient(135deg, rgba(40,60,140,0.9), rgba(65,85,170,0.85));
-		border-radius: 999px;
-		padding: 4px 8px;
-		color: #f3f6ff;
-		box-shadow: 0 6px 14px rgba(25,35,70,0.25);
-		z-index: 2;
-	}
-	.preworld-pick-warning {
-		margin-top: 8px;
-		padding: 8px 12px;
-		border-radius: 10px;
-		font-size: 0.85rem;
-		font-weight: 600;
-		background: rgba(255,196,0,0.12);
-		color: #a06a00;
-		border: 1px solid rgba(255,196,0,0.35);
-		display: none;
-	}
-	.preworld-pick-item {
-		background: rgba(26,30,48,0.92);
-		border-color: rgba(140,160,220,0.22);
-	}
-	.preworld-pick-item.selected {
-		border-color: rgba(120,160,255,0.95);
-		box-shadow: 0 14px 26px rgba(40,70,140,0.45), 0 0 0 2px rgba(110,160,255,0.35);
-		background: linear-gradient(180deg, rgba(40,48,80,0.95), rgba(30,35,60,0.9));
-	}
-	.preworld-pick-item.selected::after {
-		background: rgba(120,160,255,0.95);
-		color: #0b1224;
-	}
-	.preworld-pick-budget {
-		background: rgba(120,140,200,0.18);
-		color: rgba(230,235,255,0.85);
-	}
-	.preworld-cost {
-		background: linear-gradient(135deg, rgba(80,110,220,0.9), rgba(60,80,170,0.85));
-		color: rgba(240,245,255,0.95);
-	}
-	.preworld-pick-warning {
-		background: rgba(255,196,0,0.12);
-		color: rgba(255,214,120,0.95);
-		border-color: rgba(255,196,0,0.35);
-	}
-
 	/* Modal close button styling */
 	.modal-close-btn {
 		position: absolute;
@@ -12252,11 +12121,11 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 
 	</style>
 	<link rel="stylesheet" href="responsive.css?v=20260914-final1">
-	<link rel="stylesheet" href="world-table.css?v=20261219-polish1">
-	<link rel="stylesheet" href="world4-citadel.css?v=20260928-gates">
-	<script src="world-table.js?v=20261219-polish1"></script>
-	<script src="world4-citadel.js?v=20260928-gates"></script>
-	<script src="world4-polish.js?v=20260928-efficient-layout"></script>
+	<link rel="stylesheet" href="world-table.css?v=20261219-2">
+	<link rel="stylesheet" href="world4-citadel.css?v=20261219-2">
+	<script src="world-table.js?v=20261219-2"></script>
+	<script src="world4-citadel.js?v=20261219-2"></script>
+	<script src="world4-polish.js?v=20261219-2"></script>
 	<script>
     // Simple menu toggle: toggles .open on #controls and .active on #menu-toggle
     document.addEventListener('DOMContentLoaded', function() {
@@ -12609,15 +12478,16 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 		</div>
 
 		<div id="preworld-pick-layer" class="modal-overlay" aria-hidden="true">
-			<div id="preworld-pick-modal" class="game-modal" role="dialog" aria-modal="true" aria-labelledby="preworld-pick-title">
+			<div id="preworld-pick-modal" tabindex="-1" class="game-modal" role="dialog" aria-modal="true" aria-labelledby="preworld-pick-title">
 				<div class="preworld-pick-header">
-					<h2 id="preworld-pick-title">Kies startkaarten</h2>
-					<div class="preworld-pick-budget">Budget: <span id="preworld-pick-budget">9</span> munten</div>
+					<div><small id="preworld-stage"></small><h2 id="preworld-pick-title">Kies je startkaarten</h2></div>
+					<div class="preworld-pick-budget"><span class="pick-coin" aria-hidden="true"></span><strong id="preworld-pick-budget">9</strong> <span>over</span></div>
 				</div>
-				<p id="preworld-pick-subtext" class="modal-subtext">Kaarten kosten 1 munt per blok. Kies een combinatie tot 9 munten.</p>
+				<p id="preworld-pick-subtext">Elk blokje kost één munt. Tik nogmaals om een kaart terug te leggen.</p>
 				<div id="preworld-pick-grid" class="preworld-pick-grid"></div>
-				<div class="modal-actions">
-					<button id="preworld-pick-confirm">Start level</button>
+				<div class="pick-footer">
+					<div role="status"><strong id="preworld-selection-summary"></strong><span id="preworld-pick-warning"></span></div>
+					<button id="preworld-pick-confirm">Start level <span aria-hidden="true">→</span></button>
 				</div>
 			</div>
 		</div>
@@ -13212,17 +13082,7 @@ let shopLevel2Used = false;
 
 	function isUpgradeAvailable(upgradeId, levelOverride = null, worldOverride = null) {
 		const lvl = Number(levelOverride ?? (typeof currentLevel !== 'undefined' ? currentLevel : 1)) || 1;
-		let world = worldOverride;
-		if (!Number.isFinite(Number(world))) {
-			try {
-				if (typeof currentWorld !== 'undefined' && Number.isFinite(Number(currentWorld))) world = currentWorld;
-			} catch (e) {}
-		}
-		if (!Number.isFinite(Number(world))) {
-			try {
-				world = Number((typeof getWorldAndSubLevel === 'function' ? getWorldAndSubLevel(lvl)?.world : 1) || 1);
-			} catch (e) { world = 1; }
-		}
+		const world = worldOverride ?? getWorldAndSubLevel(lvl).world;
 		if (!UNLOCK_PROGRESSION || typeof UNLOCK_PROGRESSION.isUpgradeUnlocked !== 'function') return false;
 		return !!UNLOCK_PROGRESSION.isUpgradeUnlocked(upgradeId, lvl, Number(world) || 1);
 	}
@@ -13355,6 +13215,8 @@ let shopLevel2Used = false;
 				id,
 				el,
 				cells: Array.from(el.querySelectorAll('.cell:not(.void-cell):not(.active)'))
+					.filter(cell => !cell.matches('.bold-cell,.key-cell,.door-cell,.trap-cell,.gold-cell,.end-cell,.locked-behind-door,[data-disabled="true"]') &&
+						!cell.querySelector('.symbol') && !window.LocusWorld4?.isCellBlocked?.(cell))
 			}))
 			.filter(z => z.cells.length > 0);
 
@@ -13363,7 +13225,7 @@ let shopLevel2Used = false;
 		const chosen = [];
 
 		// Eerst 1 per zone (als het kan) om spreiding te krijgen
-		const shuffledZones = zonesWithCells.sort(() => Math.random() - 0.5);
+		const shuffledZones = shuffleArray(zonesWithCells);
 		for (const z of shuffledZones) {
 			if (chosen.length >= 2) break;
 			const picked = z.cells[Math.floor(Math.random() * z.cells.length)];
@@ -13374,7 +13236,7 @@ let shopLevel2Used = false;
 		if (chosen.length < 2) {
 			const allCandidates = zonesWithCells.flatMap(z => z.cells.map(cell => ({ cell, id: z.id })));
 			const remaining = allCandidates.filter(c => !chosen.some(ch => ch.cell === c.cell));
-			const shuffledRemaining = remaining.sort(() => Math.random() - 0.5);
+			const shuffledRemaining = shuffleArray(remaining);
 			for (const item of shuffledRemaining) {
 				if (chosen.length >= 2) break;
 				chosen.push(item);
@@ -13393,7 +13255,8 @@ let shopLevel2Used = false;
 			if (!cell) return;
 			cell.classList.remove('portal-cell');
 			cell.classList.remove('portal-anchor');
-			cell.classList.remove('bold-cell');
+			if (cell.dataset.portalWasBold !== 'true') cell.classList.remove('bold-cell');
+			delete cell.dataset.portalWasBold;
 			const oldSymbol = cell.querySelector('.portal-symbol');
 			if (oldSymbol) oldSymbol.remove();
 		});
@@ -13401,6 +13264,7 @@ let shopLevel2Used = false;
 	}
 	
 	function setupPortalCell(cell, zoneId) {
+		cell.dataset.portalWasBold = String(cell.classList.contains('bold-cell'));
 		cell.classList.add('portal-cell');
 		cell.classList.add('portal-anchor');
 		cell.classList.add('bold-cell'); // Maak het een bold-cell zodat je vanaf hier kunt plaatsen!
@@ -13553,10 +13417,11 @@ let shopLevel2Used = false;
 				check: scores => scores.total >= 12
 			},
 			{
+				// Keep the original ID so existing saves still resolve this objective.
 				id: 'level-1-blue-8',
-				description: 'Scoor 8 punten in blauw.',
+				description: 'Scoor 6 punten in blauw.',
 				short: 'Level 1',
-				check: scores => scores.blue >= 8
+				check: scores => scores.blue >= 6
 			},
 			{
 				id: 'level-1-yellow-6',
@@ -15032,7 +14897,7 @@ let shopLevel2Used = false;
 			}
 			const cols = Array.from(new Set(colors));
 			const vals = cols.map(c => (s[c] || 0));
-			const minv = Math.min.apply(null, vals.concat([0]));
+			const minv = vals.length ? Math.min(...vals) : 0;
 			return `${Math.min(minv, target)}/${target}`;
 		}
 
@@ -15102,7 +14967,7 @@ let shopLevel2Used = false;
 	*/
 	let draggedBlock = null;
 	// Version marker to help verify deployed updates on GitHub Pages
-	window.__locusVersion = window.__locusVersion || '2025-12-29-patch1';
+	window.__locusVersion = window.__locusVersion || '20261219-2';
 	console.debug && console.debug('Locus version:', window.__locusVersion);
 	let GRID_VERSION = 0;
 	function bumpGridVersion() {
@@ -16345,11 +16210,12 @@ let shopLevel2Used = false;
 		const objective = getObjectiveById ? getObjectiveById(currentObjectiveId) : null;
 		const desc = objective ? objective.description || objective.short || '' : 'Voltooi je eerste doel';
 		const popupHtml = `
-			<h3>Welkom in Locus!</h3>
-			<p>Jouw eerste doel: ${stripObjectiveSymbols(desc)}</p>
-			<p>Verbind twee dikgedrukte cellen met elkaar om punten te halen.</p>
+			<div class="tutorial-connect" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+			<h3>Welkom bij Locus</h3>
+			<p>${stripObjectiveSymbols(desc)}</p>
+			<p>Kies de paarse kaart en verbind twee dik omlijnde vakjes. Draai de kaart als dat beter past.</p>
 		`;
-		showTutorialOverlay(popupHtml, 'Start!', () => {
+		showTutorialOverlay(popupHtml, 'Probeer het', () => {
 			highlightObjectiveBlock();
 			const t = setTimeout(() => {
 				highlightCardPicker();
@@ -16601,9 +16467,11 @@ let shopLevel2Used = false;
 		}
 		// Handle gekochte plaatsing - geef munten terug
 		if (colorKey === 'purchased') {
-			// Geef de 2 munten terug
+			// A refund is not progress towards a collection objective.
+			const collected = coinsCollectedThisLevel;
 			addCoin();
 			addCoin();
+			coinsCollectedThisLevel = collected;
 			updateBuyPlacementButton();
 			return;
 		}
@@ -16896,7 +16764,8 @@ let shopLevel2Used = false;
 				.filter(cell => !cell.classList.contains('active'))
 				.filter(cell => !cell.classList.contains('bold-cell'))
 				.filter(cell => !cell.classList.contains('gold-cell'))
-				.filter(cell => !cell.classList.contains('trap-cell'))
+				.filter(cell => !cell.matches('.trap-cell,.key-cell,.door-cell,.end-cell,.locked-behind-door') &&
+					!window.LocusWorld4?.isCellBlocked?.(cell))
 				.filter(cell => !cell.querySelector('.symbol'));
 			if (!candidates.length) return null;
 			if (!preferTop) return candidates[Math.floor(Math.random() * candidates.length)];
@@ -19361,6 +19230,7 @@ let shopLevel2Used = false;
 		}
 	}
 	
+	let keyReward = null;
     // bepaal of cel voorheen actief was
 	  const was = cell.classList.contains('active');
 
@@ -19428,7 +19298,8 @@ let shopLevel2Used = false;
 					if (hasUpgrade('world4KeyEcho')) {
 						const bonusKey = WORLD4_COLOR_TO_BONUS_KEY[keyColor];
 						if (bonusKey) {
-							addBonusCharge(bonusKey, 1, { trackCollection: true });
+							const amount = addBonusCharge(bonusKey, 1, { trackCollection: true });
+							if (amount) keyReward = { colorKey:bonusKey, amount };
 							const label = BONUS_COLOR_CONFIG?.[bonusKey]?.label || bonusKey;
 							showObjectiveToast(`🗝️ Bonus gekregen: ${label}`);
 						}
@@ -19528,7 +19399,7 @@ let shopLevel2Used = false;
 
 	if (!deferScore) updateScore(cell);
 	syncPlaceholderForCell(cell);
-	return bonusClaim ? { bonusClaim } : null;
+	return bonusClaim || keyReward ? { bonusClaim, keyReward } : null;
 	}
 
 	function createCoinElement(index) {
@@ -19536,6 +19407,7 @@ let shopLevel2Used = false;
 		coin.classList.add('coin');
 		coin.dataset.index = String(index);
 		coin.addEventListener('pointerdown', (e) => {
+			if (!debugMode) return;
 			e.preventDefault();
 			const isActive = coin.classList.contains('active');
 			const isUsed = coin.classList.contains('used');
@@ -21445,6 +21317,8 @@ let shopLevel2Used = false;
 		cell.style.removeProperty('background');
 		delete cell.dataset.clusterScore;
 		delete cell.dataset.clusterPending;
+		delete cell.dataset.placementId;
+		delete cell.dataset.activationSequence;
 		// IMPORTANT: undo must also revert trap activation/penalty
 		try {
 		  const zoneId = cell.dataset.zoneId || cell.closest('.grid')?.id || cell.closest('.zone')?.id || '';
@@ -21455,9 +21329,20 @@ let shopLevel2Used = false;
 	  // Safety: fully rebuild trap state from DOM so penalties disappear after undo
 	  rehydrateTrapsFromDOM();
 	  restoreCoinState(coinSnapshotBefore);
+	  if (placement.progressBefore) {
+		coinsCollectedThisLevel = placement.progressBefore.coinsCollectedThisLevel;
+		bonusCoinMilestones = placement.progressBefore.bonusCoinMilestones;
+	  }
+	  updateCoinCounter();
 	  if (Array.isArray(bonuses) && bonuses.length) {
 		bonuses.forEach(revokeBonusClaim);
 	  }
+	  if (placement.addedBoost) bonusBoostActiveColors.delete(placement.addedBoost);
+	  if (placement.grantedReplayId) {
+		const copy = currentHand.findIndex(card => card.id === placement.grantedReplayId);
+		if (copy !== -1) currentHand.splice(copy, 1);
+	  }
+	  if (placement.echoBefore) bonusEchoFreePlays = placement.echoBefore.freePlays;
 	  if (placement && placement.bonusEchoPointsAdded && placement.bonusEchoColorKey) {
 		const key = placement.bonusEchoColorKey;
 		const current = Number(colorScoreBonuses[key] || 0);
@@ -21477,11 +21362,12 @@ let shopLevel2Used = false;
 		});
 		updateBonusInventoryUI();
 	  }
+	  world4Before?.keyRewards?.forEach(revokeBonusClaim);
 	  try { if (world4Before) window.LocusWorld4?.restorePrePlacementState?.(world4Before); } catch (_) {}
 	  updateScore();
 	  recomputeBonusEchoSequenceState();
 	  if (isBonusPlacement) {
-		if (bonusSpent && bonusKey) restoreBonusCharge(bonusKey);
+		if (bonusSpent && bonusKey && !(bonusKey === 'free' && world4Before?.freePlacements != null)) restoreBonusCharge(bonusKey);
 		selectedCardId = null;
 		selectedCardElement = null;
 		selectedShape = null;
@@ -21516,6 +21402,7 @@ let shopLevel2Used = false;
 		restoredCard.color = cloneColor(cardState.color);
 	  }
 	  if (restoredCard) {
+		if (placement.echoBefore) restoredCard.bonusEchoReplaysAvailable = placement.echoBefore.replays;
 		const insertIndex = Math.max(0, Math.min(handIndex, currentHand.length));
 		currentHand.splice(insertIndex, 0, restoredCard);
 	  }
@@ -23561,30 +23448,14 @@ function optionalCellsTouchActive(zone, pendingCells) {
 	// ========================
 	function showPreview(zone, baseX, baseY, shape, color, allowed) {
 	  clearPreview(zone);
-	  const optionalCells = getOptionalCells(shape);
-	  const optionalSet = new Set(optionalCells.map(({ x, y }) => `${x},${y}`));
-	  let effectiveShape = shape;
-	  let trimmedMode = false;
-	  const fullCells = collectPlacementCells(zone, baseX, baseY, shape);
-	  const fullValid = fullCells && fullCells.length > 0 && passesPlacementRules(zone, fullCells);
-	  if (!fullValid && optionalCells.length) {
-		const trimmed = trimOptionalCells(shape);
-		if (trimmed.length > 0 && trimmed[0].length > 0) {
-		  const trimmedCells = collectPlacementCells(zone, baseX, baseY, trimmed);
-		  if (trimmedCells && trimmedCells.length > 0 && passesPlacementRules(zone, trimmedCells)) {
-			effectiveShape = trimmed;
-			trimmedMode = true;
-		  }
-		}
-	  }
-	  const highlightSet = trimmedMode ? new Set() : optionalSet;
-	  effectiveShape.forEach((row, y) => {
+	  const valid = allowed ? collectPlacementCells(zone, baseX, baseY, shape) : null;
+	  shape.forEach((row, y) => {
 		row.forEach((cell, x) => {
 		  if (!cell) return;
 		  const target = getCell(zone, baseX + x, baseY + y);
 		  if (target) {
-			const key = `${x},${y}`;
-			const isOptional = highlightSet.has(key);
+			const isOptional = isOptionalShapeCell(cell);
+			if (isOptional && (target.classList.contains('active') || !valid?.optionalCells.includes(target))) return;
 			target.classList.add(allowed ? 'preview-allowed' : 'preview-denied');
 			if (allowed) {
 			  const baseColor = color.name === 'multikleur'
@@ -23654,6 +23525,7 @@ function optionalCellsTouchActive(zone, pendingCells) {
 	  
 	  const placements = [];
 	  const bonuses = [];
+	  const progressBefore = { coinsCollectedThisLevel, bonusCoinMilestones };
 	  // Snapshot World 4 gate/star state before any cell toggles so undo can truly
 	  // rewind keys, doors, revealed areas and challenge counters.
 	  let world4Before = null;
@@ -23668,10 +23540,14 @@ function optionalCellsTouchActive(zone, pendingCells) {
 		  const target = getCell(zone, baseX + x, baseY + y);
 		  if (!target) return;
 		  // Optional cells (value 2) are a bonus extension: place them only when they fit.
-		  if (isOptionalShapeCell(cellVal) && target.classList.contains('active')) return;
+		  if (isOptionalShapeCell(cellVal) &&
+			  (target.classList.contains('active') || !pendingCells.optionalCells.includes(target))) return;
 		  if (!target.classList.contains('active')) {
 			placements.push(target);
 			const toggleInfo = toggleCell(target, zone.id, colorCode, true, plainGreenPlacement);
+			if (toggleInfo?.keyReward && world4Before) {
+				(world4Before.keyRewards ||= []).push(toggleInfo.keyReward);
+			}
 			if (toggleInfo && toggleInfo.bonusClaim) {
 				bonuses.push(toggleInfo.bonusClaim);
 			}
@@ -23707,6 +23583,7 @@ function optionalCellsTouchActive(zone, pendingCells) {
 	return {
 		zoneId: zone.id,
 		cells: placements,
+		progressBefore,
 		bonuses,
 		scoreDelta: scoreAfter - scoreBefore,
 		world4Before
@@ -24239,6 +24116,8 @@ const XL_6_SHAPES = BASE_SHAPES.xl6;
 	let debugMode = false;
 	let isLoadingGame = false;
 	let savedDeckState = null;
+	let levelOpening = null;
+	let resumedTurn = null;
 
 	// Battery saver toggle: flip to false to disable the low-power tweaks below.
 	// Use var to avoid temporal dead zone when referenced earlier in the file.
@@ -24541,6 +24420,7 @@ function getCollectedCoinCount(scores) {
 	}
 
 	function onBuyPlacementClick() {
+	  if (window.hasPurchasedPlacement) return;
 	  const coins = getSpendableCoinCount();
 	  const cost = 2;
 	  if (coins < cost) {
@@ -24556,6 +24436,7 @@ function getCollectedCoinCount(scores) {
 	  
 	  // Markeer dat er een gekochte plaatsing klaar staat
 	  window.hasPurchasedPlacement = true;
+	  if (window.LocusWorld4?.isWorld4?.()) saveGameState();
 	  updateBuyPlacementButton();
 	  
 	  showObjectiveToast('🌈 Blok gekocht! Sleep het icoon om te plaatsen.');
@@ -25766,7 +25647,8 @@ function getCollectedCoinCount(scores) {
 		deckCount.textContent = turnsRemaining;
 		deckCount.setAttribute('data-deck-count', turnsRemaining);
 		if (deckPreview) {
-			deckPreview.title = `Beurten over: ${turnsRemaining}`;
+			deckPreview.title = 'Bekijk je deck · Nog ' + turnsRemaining + (turnsRemaining === 1 ? ' hand' : ' handen');
+			deckPreview.setAttribute('aria-label', deckPreview.title);
 		}
 	  }
 	  if (deckModalLayer && deckModalLayer.classList.contains('show')) {
@@ -26085,6 +25967,7 @@ function getCollectedCoinCount(scores) {
 	}
 
 	function resetTurnCardFlags() {
+		resumedTurn = null;
 		goldenCardPlayedThisTurn = false;
 		nonGoldenCardPlayedThisTurn = false;
 	}
@@ -26109,7 +25992,8 @@ function getCollectedCoinCount(scores) {
 	}
 
 	function recomputeTurnCardFlags() {
-		resetTurnCardFlags();
+		goldenCardPlayedThisTurn = !!resumedTurn?.golden;
+		nonGoldenCardPlayedThisTurn = !!resumedTurn?.normal;
 		for (const entry of cardPlacementHistory) {
 			if (!entry || entry.isBonusPlacement) continue;
 			if (entry.wasGolden) goldenCardPlayedThisTurn = true;
@@ -26638,6 +26522,7 @@ function getCollectedCoinCount(scores) {
 			cells: (placementResult.cells || []).filter(Boolean),
 			zoneId: placementResult.zoneId,
 			coinSnapshotBefore: coinSnapshot,
+			progressBefore: placementResult.progressBefore,
 			bonuses: Array.isArray(placementResult.bonuses) ? placementResult.bonuses.slice() : [],
 			sequence: actionId,
 			bonusSpent: true,
@@ -26646,12 +26531,13 @@ function getCollectedCoinCount(scores) {
 		updateUndoButton();
 		updateDrawButtonState();
 		try {
+			if (window.LocusWorld4?.isWorld4?.()) saveGameState();
 			document.dispatchEvent(new CustomEvent('locus:tutorial-bonus-placed', { detail: { bonusKey: 'purchased' } }));
 		} catch (_) {}
 		return;
 	  }
 	  
-	  if (!colorKey || !BONUS_COLOR_CONFIG[colorKey]) return;
+	  if (colorKey !== 'free' && !BONUS_COLOR_CONFIG[colorKey]) return;
 	  const coinSnapshot = (coinSnapshotBefore || []).map(state => ({ active: state.active, used: state.used }));
 	  const consumed = spendBonusCharge(colorKey);
 	  const actionId = ++actionSequence;
@@ -26661,6 +26547,7 @@ function getCollectedCoinCount(scores) {
 		cells: (placementResult.cells || []).filter(Boolean),
 		zoneId: placementResult.zoneId,
 		coinSnapshotBefore: coinSnapshot,
+		progressBefore: placementResult.progressBefore,
 		bonuses: Array.isArray(placementResult.bonuses) ? placementResult.bonuses.slice() : [],
 		sequence: actionId,
 		bonusSpent: consumed,
@@ -26694,8 +26581,8 @@ function getCollectedCoinCount(scores) {
 		newCardsButton.classList.add('complete-round');
 		newCardsButton.classList.remove('ready-for-next-turn');
 		newCardsButton.disabled = false;
-		newCardsButton.setAttribute('data-label', 'Einde beurt');
-		newCardsButton.setAttribute('aria-label', 'Einde beurt');
+		newCardsButton.setAttribute('data-label', 'Einde ronde');
+		newCardsButton.setAttribute('aria-label', 'Einde ronde');
 		return;
 	  }
 	  if (drawPile.length === 0) {
@@ -26712,8 +26599,8 @@ function getCollectedCoinCount(scores) {
 		newCardsButton.classList.remove('ready-for-next-turn');
 		// Never block progression; warnings are handled on click.
 		newCardsButton.disabled = false;
-		newCardsButton.setAttribute('data-label', 'Einde beurt');
-		newCardsButton.setAttribute('aria-label', 'Einde beurt');
+		newCardsButton.setAttribute('data-label', 'Einde ronde');
+		newCardsButton.setAttribute('aria-label', 'Einde ronde');
 		return;
 	  }
 	  // Herstel naar standaard tekst
@@ -26994,6 +26881,8 @@ function getCollectedCoinCount(scores) {
 		lastCardWasBonusEcho = false;
 		lastBonusEchoVariant = null;
 	}
+	const echoBefore = { freePlays:bonusEchoFreePlays, replays:playedCard.bonusEchoReplaysAvailable || 0 };
+	let grantedReplayId = null, addedBoost = null;
 	const wasReplayPlay = !!(playedCard && playedCard.isBonusEcho && Number(playedCard.bonusEchoReplaysAvailable || 0) > 0);
 	if (playedCard && playedCard.isBonusEcho && playedCard.bonusEchoReplaysAvailable > 0) {
 		playedCard.bonusEchoReplaysAvailable = Math.max(0, playedCard.bonusEchoReplaysAvailable - 1);
@@ -27009,6 +26898,7 @@ function getCollectedCoinCount(scores) {
 			const boostKey = getBonusKeyFromColorName(playedCard?.color?.name);
 			if (boostKey && BONUS_COLOR_CONFIG[boostKey]) {
 				if (!(bonusBoostActiveColors instanceof Set)) bonusBoostActiveColors = new Set();
+				if (!bonusBoostActiveColors.has(boostKey)) addedBoost = boostKey;
 				bonusBoostActiveColors.add(boostKey);
 				showObjectiveToast(`⚡ Bonus Boost actief: 2× ${BONUS_COLOR_CONFIG[boostKey].label} bonussen (dit level)`);
 			}
@@ -27066,6 +26956,7 @@ function getCollectedCoinCount(scores) {
 				isBonusEchoReplayCopy: true,
 				replayCopyJustSpawned: true
 			};
+			grantedReplayId = replayCopy.id;
 			currentHand.push(replayCopy);
 			bonusEchoFreePlays = Number(bonusEchoFreePlays || 0) + 1;
 		}
@@ -27078,11 +26969,13 @@ function getCollectedCoinCount(scores) {
 	}
 	cardPlacementHistory.push({
 		cardRef: playedCard,
+		echoBefore, grantedReplayId, addedBoost,
 		cardState: cardSnapshot,
 		handIndex,
 		cells: (placementResult.cells || []).filter(Boolean),
 		zoneId: placementResult.zoneId,
 		coinSnapshotBefore: coinSnapshot,
+		progressBefore: placementResult.progressBefore,
 		bonuses: Array.isArray(placementResult.bonuses) ? placementResult.bonuses.slice() : [],
 		turn: turnCount,
 		sequence: actionId,
@@ -27203,13 +27096,16 @@ function getCollectedCoinCount(scores) {
 			const metrics = getZoneMetrics(zone);
 			if (!metrics || metrics.maxX < metrics.minX || metrics.maxY < metrics.minY) continue;
 			for (const shape of rotations) {
-				const shapeHeight = shape.length;
-				const shapeWidth = shape[0].length;
-				const maxStartX = metrics.maxX - shapeWidth + 1;
-				const maxStartY = metrics.maxY - shapeHeight + 1;
-				if (maxStartX < metrics.minX || maxStartY < metrics.minY) continue;
-				for (let baseX = metrics.minX; baseX <= maxStartX; baseX += 1) {
-					for (let baseY = metrics.minY; baseY <= maxStartY; baseY += 1) {
+				// Optional extensions can overhang the board on any side.
+				let left = Infinity, top = Infinity, right = -1, bottom = -1;
+				shape.forEach((row, y) => row.forEach((v, x) => {
+					if (!v || isOptionalShapeCell(v)) return;
+					left = Math.min(left, x); right = Math.max(right, x);
+					top = Math.min(top, y); bottom = Math.max(bottom, y);
+				}));
+				if (right < 0) continue;
+				for (let baseX = metrics.minX - left; baseX <= metrics.maxX - right; baseX++) {
+					for (let baseY = metrics.minY - top; baseY <= metrics.maxY - bottom; baseY++) {
 						if (canPlace(zone, baseX, baseY, shape)) {
 							return true;
 						}
@@ -27349,7 +27245,7 @@ function getCollectedCoinCount(scores) {
 	
 	// Prefer a loaded custom objective when present
 	const activeObjective = loadedCustom || getObjectiveById(currentObjectiveId) || getObjectiveForLevel(currentLevel);
-	const objectiveLabel = activeObjective ? (activeObjective.short || activeObjective.description) : null;
+	const objectiveLabel = activeObjective ? (activeObjective.description || activeObjective.short) : null;
 	// Compute cleared state: custom objective exposes .check(scores), otherwise use existing completed set
 	let objectiveCleared = true;
 	if (loadedCustom) {
@@ -27357,11 +27253,13 @@ function getCollectedCoinCount(scores) {
 	} else if (window.LocusWorld4?.isWorld4?.()) {
 		try { objectiveCleared = !!window.LocusWorld4.isPrimaryComplete(currentLevel, latestScoreSnapshot); } catch (_) { objectiveCleared = false; }
 	} else {
-		objectiveCleared = activeObjective ? isObjectiveCompleted(activeObjective.id) : true;
+		objectiveCleared = !!success;
 	}
 	// Scenario: if the objective is not cleared, treat this as a failed completion.
 	const scenarioObjectiveFailed = !!(isScenarioMode && loadedCustom && !objectiveCleared);
-	const effectiveSuccess = !!(success && !scenarioObjectiveFailed);
+	const effectiveSuccess = !!(success && objectiveCleared);
+	const finale = effectiveSuccess && currentLevel === 40 && !isScenarioMode && !loadedCustom;
+	roundModalLayer.classList.toggle('campaign-finished', finale);
 	lastRoundWasSuccess = effectiveSuccess;
 	if (roundModalTitle) {
 		if (scenarioObjectiveFailed) {
@@ -27374,19 +27272,22 @@ function getCollectedCoinCount(scores) {
 			roundModalTitle.textContent = effectiveSuccess ? 'Ronde voltooid' : 'Game Over';
 		}
 	}
-	  if (effectiveSuccess) {
+	  if (finale) {
+		roundModalTitle.textContent = 'De Citadel is van jou!';
+		roundModalMessage.textContent = 'Je hebt het laatste level van Locus gehaald. Bekijk je score en de sterren die je hebt verdiend.';
+	  } else if (effectiveSuccess) {
 		if (objectiveLabel) {
-			roundModalMessage.textContent = `Doel behaald: ${objectiveLabel}. Kies wat je nu wilt doen.`;
+			roundModalMessage.textContent = `Je hebt het doel gehaald. Je kunt door naar het volgende level.`;
 		} else {
 			roundModalMessage.textContent = 'Je hebt het level gehaald! Maak je keuze hieronder.';
 		}
 	  } else {
 		if (scenarioObjectiveFailed) {
-			roundModalMessage.textContent = 'Helaas.. Doel niet behaald';
+			roundModalMessage.textContent = 'Je hebt het doel nog niet gehaald.';
 		} else {
 		switch (lastRoundFailureReason) {
 			case 'objective':
-				roundModalMessage.textContent = objectiveLabel ? `Doel nog niet gehaald: ${objectiveLabel}.` : 'Er is nog een leveldoel dat niet gehaald is.';
+				roundModalMessage.textContent = objectiveLabel ? `Je hebt het doel nog niet gehaald.` : 'Er is nog een leveldoel dat niet gehaald is.';
 				break;
 			default:
 				roundModalMessage.textContent = 'Niet gehaald... Je deck wordt teruggezet naar de standaard set.';
@@ -27398,8 +27299,9 @@ function getCollectedCoinCount(scores) {
 		let summaryHTML = buildCardSummaryHTML(score, coins, bonusCoins);
 		if (activeObjective) {
 			const statusLabel = objectiveCleared ? 'Voltooid' : 'Niet voltooid';
-			const objDesc = (loadedCustom && loadedCustom.description) ? loadedCustom.description : (activeObjective.short || activeObjective.description);
-			summaryHTML += `<div class="modal-summary-line"><strong>Doel</strong><span>${objDesc} - ${statusLabel}</span></div>`;
+			const label = document.createElement('span');
+			label.textContent = objectiveLabel + ' · ' + statusLabel;
+			summaryHTML += `<div class="modal-summary-line"><strong>Doel</strong>${label.outerHTML}</div>`;
 		}
 		try {
 			if (window.LocusWorld4?.isWorld4?.()) {
@@ -27410,13 +27312,17 @@ function getCollectedCoinCount(scores) {
 		roundModalSummary.innerHTML = summaryHTML;
 	}
 	  if (roundModalNext) {
-		roundModalNext.textContent = effectiveSuccess ? `Naar level ${currentLevel + 1}` : 'Opnieuw proberen';
+		const next = getWorldAndSubLevel(currentLevel + 1);
+		roundModalNext.textContent = effectiveSuccess ? 'Naar level ' + next.world + '.' + next.subLevel : 'Nieuwe run';
 		roundModalNext.disabled = false;
 		// Scenario objective fail: no next/continue option.
-		roundModalNext.style.display = scenarioObjectiveFailed ? 'none' : '';
+		roundModalNext.style.display = scenarioObjectiveFailed || finale ? 'none' : '';
+		roundModalNext.hidden = scenarioObjectiveFailed || finale;
 	  }
 	  if (roundModalRestart) {
-		roundModalRestart.textContent = effectiveSuccess ? 'Nieuwe run' : 'Reset deck';
+		roundModalRestart.textContent = 'Nieuwe run';
+		roundModalRestart.style.display = effectiveSuccess || scenarioObjectiveFailed ? '' : 'none';
+		roundModalRestart.hidden = !(effectiveSuccess || scenarioObjectiveFailed);
 	  }
 	  if (roundModalCurrentRun) {
 		const canReturn = !!(isScenarioMode && hasPreviousNormalRunSnapshot());
@@ -30295,19 +30201,24 @@ function resetWorldLayoutStyles() {
 			const budgetEl = document.getElementById('preworld-pick-budget');
 			const grid = document.getElementById('preworld-pick-grid');
 			const confirmBtn = document.getElementById('preworld-pick-confirm');
-			const subtextEl = document.getElementById('preworld-pick-subtext');
+			document.getElementById('preworld-stage').textContent = 'Wereld ' + options.world + ' · Voorbereiding';
+			const goal = getObjectiveForLevel(options.level);
+			const guidance = {
+				'level-1-yellow-6': 'Kies gele kaarten voor de korte kolom links.',
+				'level-1-blue-8': 'Raak een omlijnd vakje onderaan met een blauwe kaart.',
+				'level-1-green-8': 'Bouw vanaf het startvak naar een donkergroen eindvak.',
+				'level-1-purple-6': 'Verbind twee omlijnde vakjes met paarse kaarten.'
+			};
+			const tip = guidance[goal?.id] || 'Elk blokje kost één munt.';
+			document.getElementById('preworld-pick-subtext').textContent = goal
+				? stripObjectiveSymbols(goal.description) + ' ' + tip : tip;
 			if (!grid || !confirmBtn) {
 				if (typeof onComplete === 'function') onComplete([]);
 				return;
 			}
 			let remaining = PREWORLD_PICK_BUDGET;
-			let warningEl = document.getElementById('preworld-pick-warning');
-			if (!warningEl && subtextEl && subtextEl.parentElement) {
-				warningEl = document.createElement('div');
-				warningEl.id = 'preworld-pick-warning';
-				warningEl.className = 'preworld-pick-warning';
-				subtextEl.parentElement.insertBefore(warningEl, subtextEl.nextSibling);
-			}
+			const warningEl = document.getElementById('preworld-pick-warning');
+			const summary = document.getElementById('preworld-selection-summary');
 			const selected = new Map();
 			const palette = (Array.isArray(NON_WILDCARD_COLORS) && NON_WILDCARD_COLORS.length)
 				? NON_WILDCARD_COLORS
@@ -30315,26 +30226,33 @@ function resetWorldLayoutStyles() {
 
 			grid.innerHTML = '';
 			const entries = buildPreworldChoiceEntries();
+			const choices = [];
 			entries.forEach((entry, index) => {
 				const color = cloneColor(palette[index % palette.length] || palette[0] || { name: 'grijs', code: '#a0a0a0' });
-				const previewBlueprint = {
-					shapeName: entry.name,
-					matrix: cloneShape(entry.matrix),
-					category: entry.category,
-					color
-				};
-				const card = buildDeckModalCard(previewBlueprint, index, { interactive: false });
-				if (card) card.classList.add('preworld-pick-card');
+				const card = document.createElement('span');
+				card.className = 'preworld-pick-card';
+				card.setAttribute('aria-hidden', 'true');
+				const cols = Math.max(...entry.matrix.map(row => row.length));
+				const rows = entry.matrix.length;
+				card.style.setProperty('--cols', cols);
+				card.style.setProperty('--rows', rows);
+				card.style.setProperty('--piece', color.code);
+				entry.matrix.forEach((row, y) => row.forEach((value, x) => {
+					if (!value) return;
+					const block = document.createElement('i');
+					block.style.gridArea = (y + 1) + ' / ' + (x + 1);
+					card.appendChild(block);
+				}));
 				const cost = countShapeBlocks(entry.matrix);
 				const item = document.createElement('button');
 				item.type = 'button';
 				item.className = 'preworld-pick-item';
 				item.dataset.cost = String(cost);
 				item.dataset.key = `${entry.name}-${index}`;
-				item.setAttribute('aria-label', `${entry.name}, ${cost} munten`);
+				item.setAttribute('aria-label', `${entry.name}, ${color.name}, ${cost} munten`);
 				const costBadge = document.createElement('div');
 				costBadge.className = 'preworld-cost';
-				costBadge.textContent = `${cost} munten`;
+				costBadge.textContent = cost;
 				item.appendChild(costBadge);
 				if (card) item.appendChild(card);
 				const name = document.createElement('span');
@@ -30358,8 +30276,11 @@ function resetWorldLayoutStyles() {
 					}
 					updatePreworldPickUI();
 				});
-				grid.appendChild(item);
+				choices.push(item);
 			});
+			// Assign colours before sorting so the shuffled offer stays intact.
+			grid.append(...choices.sort((a, b) => a.dataset.cost - b.dataset.cost));
+			grid.scrollTop = 0;
 
 			const updatePreworldPickUI = () => {
 				if (budgetEl) budgetEl.textContent = String(remaining);
@@ -30367,18 +30288,15 @@ function resetWorldLayoutStyles() {
 					const cost = Number(item.dataset.cost || 0);
 					const isSelected = item.classList.contains('selected');
 					const disabled = !isSelected && cost > remaining;
-					item.classList.toggle('disabled', disabled);
-					item.setAttribute('aria-disabled', disabled ? 'true' : 'false');
+					item.disabled = disabled;
+					item.setAttribute('aria-pressed', String(isSelected));
 				});
-				if (warningEl) {
-					if (remaining > 0) {
-						warningEl.textContent = `Je hebt nog ${remaining} munten over. Gebruik ze voor extra startkaarten.`;
-						warningEl.style.display = 'block';
-					} else {
-						warningEl.textContent = '';
-						warningEl.style.display = 'none';
-					}
-				}
+				summary.textContent = selected.size
+					? Array.from(selected.values(), bp => bp.shapeName).join(' · ')
+					: 'Nog geen kaarten gekozen';
+				warningEl.textContent = remaining === 0 ? 'Budget volledig besteed'
+					: choices.every(item => item.disabled || item.classList.contains('selected'))
+						? 'Geen kaart meer voor dit bedrag' : 'Ongebruikte munten vervallen.';
 				confirmBtn.disabled = false;
 			};
 			updatePreworldPickUI();
@@ -30399,9 +30317,19 @@ function resetWorldLayoutStyles() {
 
 			preworldPickLayer.classList.add('show');
 			preworldPickLayer.setAttribute('aria-hidden', 'false');
-			if (preworldPickModal && preworldPickModal.focus) {
-				setTimeout(() => preworldPickModal.focus(), 60);
-			}
+			preworldPickModal.onkeydown = event => {
+				if (event.key !== 'Tab') return;
+				const first = grid.querySelector('button:enabled');
+				if (!first) return;
+				if (event.shiftKey && (event.target === first || event.target === preworldPickModal)) {
+					event.preventDefault();
+					confirmBtn.focus();
+				} else if (!event.shiftKey && event.target === confirmBtn) {
+					event.preventDefault();
+					first.focus();
+				}
+			};
+			preworldPickModal.focus({ preventScroll:true });
 		}
 
 
@@ -30420,6 +30348,12 @@ function resetWorldLayoutStyles() {
 		return createCardBlueprint(shape, color);
 	  }));
 	  return deck;
+	}
+
+	// The first Citadel instruction asks for green. Reorder only, never add a card.
+	function prepareCitadelOpening(pile) {
+		const index = pile.findIndex(card => card.color?.name === 'groen' && cardHasPlayablePlacement(card));
+		if (index >= 3) [pile[0], pile[index]] = [pile[index], pile[0]];
 	}
 
 	function startLevel(level, options) {
@@ -30451,6 +30385,7 @@ function resetWorldLayoutStyles() {
 			}
 			preLevelStarterPicksInProgress = true;
 			openPreworldPickModal({
+				world, level,
 				onComplete: (pickedBlueprints) => {
 					if (Array.isArray(pickedBlueprints) && pickedBlueprints.length) {
 						pickedBlueprints.forEach(bp => ownedDeckBlueprints.push(bp));
@@ -30475,6 +30410,13 @@ function resetWorldLayoutStyles() {
 	  clearWorld4Locks();
 
 	  currentLevel = level;
+	  const normalOpening = level > 0 && level <= 30 && !isLoadingGame && !opts.preserveLoadedCustomMeta;
+	  const seed = normalOpening ? (opts.openingSeed || Math.floor(Math.random() * 4294967296) || 1) : null;
+	  levelOpening = seed ? { level, seed } : null;
+	  const generate = (stream, callback) => seed ? withWorld4Seed(seed ^ stream, callback) : callback();
+	  // The Citadel has fixed maps. Its shop and portals must stay put on resume too.
+	  const decorate = (stream, callback) => level >= 31 && !opts.preserveLoadedCustomMeta
+		? withWorld4Seed((level * 7919) ^ stream, callback) : generate(stream, callback);
 	  markZoneSizingNeeded();
 	// Stop any lingering tutorial state when leaving the intro level so hints do not bleed into later levels.
 	if (level !== 0 && tutorialState.active) {
@@ -30550,20 +30492,17 @@ function resetWorldLayoutStyles() {
 	  }
 		
 	  	if (!(isLoadingGame && opts.preserveLoadedObjectives)) {
-		setCurrentObjectiveForLevel(level);
+		const savedGoal = opts.openingObjective && getObjectiveById(opts.openingObjective);
+		if (normalOpening && savedGoal && savedGoal.level === level) {
+			currentObjectiveId = savedGoal.id;
+			renderObjectivePanel();
+		} else setCurrentObjectiveForLevel(level);
 	  } else {
 		// Ensure UI reflects the loaded objective state.
 			try {
 				renderObjectivePanel();
 				if (!currentObjectiveId) setCurrentObjectiveForLevel(level);
 			} catch (e) {}
-	  }
-	  // Extra bonussen voor "in elke kleur" zijn eveneens een eenmalige level-start beloning.
-	  if (!isLoadingGame && !opts.suppressLevelStartRewards) {
-		try {
-			const objective = getObjectiveById(currentObjectiveId);
-			grantAllColorObjectiveBonuses(objective);
-		} catch (e) { console.warn('Kon all-color bonus grant niet toepassen', e); }
 	  }
 	  // Preserve turn counter if we are loading from a save (already set from savedDeckState.turnCount)
 	  if (!(isLoadingGame && savedDeckState)) {
@@ -30576,7 +30515,11 @@ function resetWorldLayoutStyles() {
 	  cardSelectionLocked = false;
 	  if (rotateButton) rotateButton.disabled = true;
 	  try { document.body.classList.add('board-loading'); } catch (_) {}
-	  rebuildGameBoards();
+	  generate(1, rebuildGameBoards);
+	  // Rebuilding resets inventory. Restore opening grants only on a clean board.
+	  if (!isLoadingGame && !opts.preserveLoadedCustomMeta) {
+		grantAllColorObjectiveBonuses(getObjectiveById(currentObjectiveId));
+	  }
 	  // During a World 4 resume the deterministic board starts from its configured palette.
 	  // Reapply the saved discovered palette before restoring/filtering the saved deck.
 	  if (world4Active && isLoadingGame) {
@@ -30589,11 +30532,11 @@ function resetWorldLayoutStyles() {
 		} catch (_) {}
 	  }
 	  // World 2: place a single bonus-upgrade shop event on the board.
-	  placeBonusUpgradeFieldEvent_World2();
+	  decorate(2, placeBonusUpgradeFieldEvent_World2);
 	  
 	  // Plaats portals als de upgrade actief is
 	  if (portalsActive) {
-		placePortalsForLevel();
+		decorate(3, placePortalsForLevel);
 	  }
 	  
 	  // Removed placeUpgradeShop and placeMegaBonus - shop now always accessible from level 5
@@ -30640,13 +30583,8 @@ function resetWorldLayoutStyles() {
 			drawPile = introBlueprints.map(bp => instantiateBlueprint(bp));
 		} else if (world4Active && Number(level) === 31 && opts.demoDeck) {
 			drawPile = ownedDeckBlueprints.map(bp => instantiateBlueprint(bp));
-			// A green card in the first hand makes the demo playable immediately.
-			if (!drawPile.slice(0, 3).some(card => card.color.name === 'groen')) {
-				const greenIndex = drawPile.findIndex(card => card.color.name === 'groen');
-				if (greenIndex >= 0) [drawPile[0],drawPile[greenIndex]] = [drawPile[greenIndex],drawPile[0]];
-			}
 		} else {
-			drawPile = shuffleArray(ownedDeckBlueprints.map(bp => instantiateBlueprint(bp)));
+			drawPile = generate(4, () => shuffleArray(ownedDeckBlueprints.map(bp => instantiateBlueprint(bp))));
 		}
 		// If scenario restricts colors, remove disallowed cards from the draw pile
 		// so they are never drawn during this run.
@@ -30663,6 +30601,7 @@ function resetWorldLayoutStyles() {
 			  drawPile = drawPile.filter(card => isWorld4CardAllowed(card));
 			}
 		}
+		if (Number(level) === 31) prepareCitadelOpening(drawPile);
 		discardPile = [];
 		currentHand = [];
 		turnCount = 0;
@@ -30673,11 +30612,11 @@ function resetWorldLayoutStyles() {
 	  
 	  // Als we een restore hebben gedaan, render de bestaande hand
 	  // Anders, trek nieuwe kaarten
-	  if (isLoadingGame && savedDeckState && currentHand.length > 0) {
+	  if (isLoadingGame && savedDeckState && (currentHand.length > 0 || savedDeckState.resumeCitadel)) {
 		renderCurrentHand();
 	  } else {
 		renderCurrentHand();
-		drawNextHand();
+		generate(5, drawNextHand);
 	  }
 	  
 	  updateDeckPreview();
@@ -30699,6 +30638,9 @@ function resetWorldLayoutStyles() {
 	function serializeCard(card) {
 		return {
 			id: card.id,
+			isDeckCopy: !!card.isDeckCopy,
+			isLuckyCopy: !!card.isLuckyCopy,
+			isBonusEchoReplayCopy: !!card.isBonusEchoReplayCopy,
 			blueprintId: card.blueprintId,
 			shapeName: card.shapeName,
 			matrix: card.matrix,
@@ -30736,6 +30678,12 @@ function resetWorldLayoutStyles() {
 		  timestamp: Date.now(),
 		  // Explicit run mode so loaders can distinguish normal vs custom/scenario sessions.
 		  runMode: isCustomBoardSession ? 'custom' : 'normal',
+		  levelOpening: !isCustomBoardSession && levelOpening?.level === currentLevel ? levelOpening : null,
+		  turnFlags: { golden:goldenCardPlayedThisTurn, normal:nonGoldenCardPlayedThisTurn },
+		  activeBoosts: [...bonusBoostActiveColors],
+		  totalBonusesCollected, coinsCollectedThisLevel, bonusCoinMilestones, coinsAwardedFromScore,
+		  freePlacementsRemaining,
+		  purchasedPlacement: !!window.hasPurchasedPlacement,
 		  currentLevel: currentLevel,
 		  world3RedStage: Number(world3RedStage) === 2 ? 2 : 1,
 		  customBoard: isCustomBoardSession,
@@ -31227,6 +31175,15 @@ function isWorld4CardAllowed(cardData) {
 		  gameState.completedObjectiveIds.forEach(id => completedObjectiveIds.add(id));
 		}
 		
+		// New cards must never reuse IDs from a previous browser session.
+		const savedCards = [gameState.currentHand, gameState.drawPile, gameState.discardPile,
+			savedWorld4State?.reserve, gameState.ownedDeckBlueprints].flat();
+		for (const savedCard of savedCards) {
+			const bp = /^bp-(\d+)$/.exec(savedCard?.blueprintId);
+			const instance = /^card-(\d+)$/.exec(savedCard?.id);
+			if (bp) cardBlueprintCounter = Math.max(cardBlueprintCounter, Number(bp[1]));
+			if (instance) cardInstanceCounter = Math.max(cardInstanceCounter, Number(instance[1]));
+		}
 		// Restore deck
 		if (gameState.ownedDeckBlueprints && gameState.ownedDeckBlueprints.length > 0) {
 		  ownedDeckBlueprints = gameState.ownedDeckBlueprints.map(bp => {
@@ -31295,6 +31252,9 @@ function isWorld4CardAllowed(cardData) {
 		  
 		  return {
 			id: cardData.id || nextCardInstanceId(),
+			isDeckCopy: !!cardData.isDeckCopy,
+			isLuckyCopy: !!cardData.isLuckyCopy,
+			isBonusEchoReplayCopy: !!cardData.isBonusEchoReplayCopy,
 			blueprintId: cardData.blueprintId,
 			shapeName: cardData.shapeName,
 			matrix: cardData.matrix,
@@ -31317,11 +31277,12 @@ function isWorld4CardAllowed(cardData) {
 			  drawPile: gameState.drawPile ? gameState.drawPile.map(restoreCardInstance) : [],
 			  discardPile: gameState.discardPile ? gameState.discardPile.map(restoreCardInstance) : [],
 			  currentHand: gameState.currentHand ? gameState.currentHand.map(restoreCardInstance) : [],
+			  resumeCitadel: isWorld4Resume,
 			  turnCount: gameState.turnCount || 0
 			};
 			
 			// Als alle kaarten in discard zitten (einde van een ronde), herstel ze naar draw pile
-			if (savedDeckState.drawPile.length === 0 && savedDeckState.currentHand.length === 0 && savedDeckState.discardPile.length > 0) {
+			if (!isWorld4Resume && savedDeckState.drawPile.length === 0 && savedDeckState.currentHand.length === 0 && savedDeckState.discardPile.length > 0) {
 			  savedDeckState.drawPile = shuffleArray(savedDeckState.discardPile);
 			  savedDeckState.discardPile = [];
 			}
@@ -31333,7 +31294,10 @@ function isWorld4CardAllowed(cardData) {
 		// Reconstruct the loaded level. Normal runs intentionally keep the existing
 		// clean-level rebuild behaviour, but level-start rewards must never fire on refresh.
 		isLoadingGame = resumeDeckState;
+		const opening = gameState.levelOpening;
 		startLevel(currentLevel, {
+			openingSeed: opening?.level === currentLevel && Number.isInteger(opening.seed) ? opening.seed : null,
+			openingObjective: gameState.currentObjectiveId,
 			preserveLoadedCustomMeta: isCustomBoardSave,
 			preserveLoadedObjectives: resumeDeckState,
 			suppressLevelStartRewards: true
@@ -31381,11 +31345,28 @@ function isWorld4CardAllowed(cardData) {
 		}
 		if (isWorld4Resume) {
 			try {
+				for (const key of BONUS_ORDER) {
+					bonusInventory[key] = Math.max(0, Number(gameState.bonusInventory?.[key]) || 0);
+				}
+				totalBonusesCollected = Number(gameState.totalBonusesCollected) || 0;
+				coinsCollectedThisLevel = Number(gameState.coinsCollectedThisLevel) || 0;
+				bonusCoinMilestones = Number(gameState.bonusCoinMilestones) || 0;
+				coinsAwardedFromScore = Number(gameState.coinsAwardedFromScore) || 0;
 				window.LocusWorld4?.restoreSaveState?.(savedWorld4State);
+				if (Array.isArray(gameState.activeBoosts)) bonusBoostActiveColors = new Set(gameState.activeBoosts);
+				freePlacementsRemaining = Math.max(0, Number(gameState.freePlacementsRemaining) || 0);
+				window.hasPurchasedPlacement = !!gameState.purchasedPlacement;
+				updateBonusInventoryUI();
+				updateBuyPlacementButton();
+				resumedTurn = gameState.turnFlags || null;
+				cardsPlayedThisTurn = Math.max(0, Number(gameState.cardsPlayedThisTurn) || 0);
+				recomputeTurnCardFlags();
+				applyTurnCardLocks();
+				updateDrawButtonState();
 			} catch (e) { console.error('Failed to restore World 4 campaign state', e); }
 		}
 		try { window.__pendingWorld4State = null; } catch (_) {}
-		if (savedBonusEchoState) {
+		if (savedBonusEchoState && resumeDeckState) {
 			try {
 				colorScoreBonuses = { ...colorScoreBonuses, ...(savedBonusEchoState.colorScoreBonuses || {}) };
 				bonusEchoExtraTurns = Number(savedBonusEchoState.bonusEchoExtraTurns || 0);
@@ -31496,6 +31477,7 @@ function isWorld4CardAllowed(cardData) {
 	  preLevelStarterPicksDone = false;
 	  preLevelStarterPicksInProgress = false;
 	  
+	  window.hasPurchasedPlacement = false;
 	  // Reset portals
 	  portalsActive = false;
 	  clearPortals();
@@ -31573,8 +31555,8 @@ function isWorld4CardAllowed(cardData) {
 	function finalizeRoundCompletion() {
 		let handWasDiscarded = false;
 		if (currentHand.length > 0) {
-			const objectiveComplete = isCurrentObjectiveCompleted();
-			if (cardsPlayedThisTurn === 0 && !objectiveComplete) return;
+			// The click handler already confirmed playable cards and bonuses.
+			// An unplayable final hand must also be able to end the round.
 			discardCurrentHand();
 			handWasDiscarded = true;
 		}
@@ -35703,6 +35685,7 @@ body { background: transparent; }
 	});
 	if (roundModalNext) {
 	  const handleRoundNext = () => {
+		if (roundModalLayer.classList.contains('campaign-finished')) return;
 		hideAllModals();
 		if (lastRoundWasSuccess) {
 		  const upcomingLevel = currentLevel + 1;

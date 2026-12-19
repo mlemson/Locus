@@ -16,7 +16,7 @@ const server = http.createServer((req, res) => {
 });
 (async () => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const browser = await chromium.launch({ headless:true, args:['--no-sandbox'] });
+  const browser = await chromium.launch({ headless:true, executablePath:process.env.CHROMIUM_EXECUTABLE || undefined, args:['--no-sandbox'] });
   try {
     const page = await browser.newPage({ viewport:{width:1024,height:768}, hasTouch:true, isMobile:true });
     const errors = [];
@@ -101,7 +101,13 @@ const server = http.createServer((req, res) => {
       const items = [...document.querySelectorAll('#preworld-pick-grid .preworld-pick-item')];
       const outer = items[0].getBoundingClientRect();
       const inner = items[0].querySelector('.preworld-pick-card').getBoundingClientRect();
-      return {inside:inner.bottom <= outer.bottom+1, separated:outer.bottom <= items[2].getBoundingClientRect().top+1,
+      return {inside:inner.bottom <= outer.bottom+1, separated:items.every((item,i) => {
+        const a = item.getBoundingClientRect();
+        return items.slice(i+1).every(other => {
+          const b = other.getBoundingClientRect();
+          return a.right <= b.left+1 || b.right <= a.left+1 || a.bottom <= b.top+1 || b.bottom <= a.top+1;
+        });
+      }),
         named:!!items[0].querySelector('.preworld-choice-name')?.textContent};
     });
     assert.deepEqual(choice, {inside:true,separated:true,named:true}, 'starter cards remain legible and separate');

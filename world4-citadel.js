@@ -798,6 +798,7 @@
     return {
       runtime:{ phase:runtime.phase, stats:clone(runtime.stats), lastScores:clone(runtime.lastScores) },
       allowedColors:allowedColors(), unlockedColors:unlocked, lockedCells, doorState, keyState,
+      freePlacements:freePlacementsRemaining,
       reserveIds:(runtime.lockedCardReserve || []).map(c => c?.id).filter(Boolean)
     };
   }
@@ -806,6 +807,10 @@
     if (!isWorld4() || !snapshot) return;
     runtime.restoring = true;
     try {
+      if (snapshot.freePlacements != null) {
+        freePlacementsRemaining = snapshot.freePlacements;
+        updateBonusInventoryUI();
+      }
       runtime.phase = Number(snapshot.runtime?.phase || 0);
       runtime.stats = clone(snapshot.runtime?.stats || freshStats());
       runtime.lastScores = clone(snapshot.runtime?.lastScores || runtime.lastScores);

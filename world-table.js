@@ -39,7 +39,7 @@
   function create() {
     app = document.createElement('main');
     app.id = 'table-app';
-    app.innerHTML = '<header id="table-header"><div id="table-brand"><span class="table-mark" aria-hidden="true">▦</span><span>LOCUS<small>Een wereld in elke zet</small></span></div><div id="table-objective"></div><div id="table-tools"></div></header><aside id="table-status" aria-label="Score en bonussen"></aside><section id="table-world" aria-label="Speelwereld"><nav id="table-tabs" aria-label="Kies een kleurgebied"></nav><div id="table-stage"></div></section><aside id="table-hand" aria-label="Jouw hand"></aside>';
+    app.innerHTML = '<header id="table-header"><div id="table-brand"><span class="table-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>LOCUS<small>Een wereld in elke zet</small></span></div><div id="table-objective"></div><div id="table-tools"></div></header><aside id="table-status" aria-label="Score en bonussen"></aside><section id="table-world" aria-label="Speelwereld"><nav id="table-tabs" aria-label="Kies een kleurgebied"></nav><div id="table-stage"></div></section><aside id="table-hand" aria-label="Jouw hand"></aside>';
     document.body.append(app);
     const help = button('Spelregels', '?', 'table-tool');
     help.onclick = () => showRulesModal();
@@ -88,7 +88,9 @@
       zone.addEventListener('keydown', e => {
         if (e.target !== zone || !e.key.startsWith('Arrow')) return;
         const map = {ArrowLeft:'left', ArrowRight:'right', ArrowUp:'top', ArrowDown:'bottom'};
-        if (map[e.key] && !cues[map[e.key]].hidden) { e.preventDefault(); cues[map[e.key]].click(); }
+        if (!map[e.key]) return;
+        e.preventDefault();
+        if (!cues[map[e.key]].hidden) cues[map[e.key]].click();
       });
       bindPan(zone);
       const tab = button(`${name} speelgebied`, '', 'table-tab');
@@ -146,8 +148,9 @@
     const left = rect.left + zone.clientLeft, top = rect.top + zone.clientTop;
     const right = left + zone.clientWidth, bottom = top + zone.clientHeight;
     const edges = {left:false, top:false, right:false, bottom:false};
-    if (zone.clientWidth && zone.clientHeight) {
-      for (const cell of zone.querySelectorAll('.cell:not(.void-cell), .root-cell:not(.void-cell)')) {
+    if (zone.clientWidth && zone.clientHeight &&
+        (zone.scrollWidth > zone.clientWidth + 2 || zone.scrollHeight > zone.clientHeight + 2)) {
+      for (const cell of zone.querySelectorAll('.cell:not(.void-cell):not([data-disabled=true])')) {
         if (!cell.getClientRects().length || getComputedStyle(cell).visibility === 'hidden') continue;
         const b = cell.getBoundingClientRect();
         edges.left ||= b.left < left - 2;
@@ -277,6 +280,13 @@
     if (!start || !zone.clientWidth || !zone.clientHeight) return;
     let centerX = (grid.offsetLeft || 0) + start.offsetLeft + start.offsetWidth / 2;
     let centerY = (grid.offsetTop || 0) + start.offsetTop + start.offsetHeight / 2;
+    // A compact tree can be off-centre in its large, invisible scaffold.
+    if (typeof currentLevel !== 'undefined' && currentLevel <= 10) {
+      const m = getZoneMetrics(zone);
+      const size = start.offsetWidth;
+      if (m.cols * size <= zone.clientWidth - 12) centerX = grid.offsetLeft + (m.minX + m.maxX + 1) * size / 2;
+      if (m.rows * size <= zone.clientHeight - 12) centerY = grid.offsetTop + (m.minY + m.maxY + 1) * size / 2;
+    }
     if (document.body.dataset.w4Level === '4.1' && phone) {
       const key = grid.querySelector('.cell.key-cell');
       if (key) {
@@ -379,7 +389,7 @@
     }
     if (typeof currentLevel !== 'undefined' && typeof getWorldAndSubLevel === 'function') {
       const info = getWorldAndSubLevel(currentLevel);
-      const text = `Wereld ${info.world} · Level ${info.world}.${info.subLevel}`;
+      const text = currentLevel === 0 ? 'Oefenronde' : `Wereld ${info.world} · Level ${info.world}.${info.subLevel}`;
       if (levelLabel.textContent !== text) levelLabel.textContent = text;
     }
     move($('world4-phase-bar'), $('table-world'));
@@ -439,12 +449,20 @@
       (viewport.clientWidth - 28) / fitCols - 2, (viewport.clientHeight - 50) / fitRows - 2)));
     // In the introductory world, fit the visible rectangular grids together
     // when possible. Keep a readable minimum and retain pan for larger maps.
-    if (worldInfo?.world === 1) {
+    if (worldInfo?.world === 1 && !phone) {
       for (const [, item] of visible) {
         const z = item.zone;
         if (!z.clientWidth || !z.clientHeight) continue;
-        const grids = [...z.querySelectorAll('.grid')];
-        if (grids.length !== 1 || grids[0].querySelector('.root-cell')) continue;
+        const grids = [...item.zone.querySelectorAll('.grid')];
+        if (grids.length !== 1) continue;
+        if (grids[0].querySelector('.root-cell')) {
+          const m = getZoneMetrics(item.zone);
+          if (m.cols && m.rows) {
+            const fit = Math.floor(Math.min((z.clientWidth - 28) / m.cols, (z.clientHeight - 52) / m.rows));
+            cell = Math.min(cell, Math.max(minimum, fit));
+          }
+          continue;
+        }
         const g = grids[0];
         const c = Number(g.dataset.cols), r = Number(g.dataset.rows);
         if (!(c > 0 && r > 0)) continue;
@@ -489,7 +507,9 @@
         item.needsSizing = false;
       }
       // Anchor a newly generated map once. Never recenter a user's already explored map.
-      if (generation && zone.clientWidth && item.generation !== generation) {
+      if (generation && zone.clientWidth && (item.generation !== generation ||
+          (key === 'green' && worldInfo?.world === 1 && item.anchorSize !== cellSize))) {
+        item.anchorSize = cellSize;
         item.generation = generation;
         if (key === 'green') {
           anchorGreenStart(zone);
@@ -515,41 +535,6 @@
     return parseFloat(zone && getComputedStyle(zone).getPropertyValue('--cell-size')) || 26;
   }
   window.LocusTable = {enabled, layout, schedule, focus, suspend, fitCards, zoneForColor, cellSize};
-  // Keep the starter preview independent of the current board's cell size.
-  function setupStarterPicker() {
-    const grid = $('preworld-pick-grid');
-    if (!grid) return;
-    const summary = document.createElement('p');
-    summary.id = 'preworld-selection-summary';
-    summary.setAttribute('aria-live', 'polite');
-    grid.after(summary);
-    const refresh = () => {
-      const selected = [...grid.querySelectorAll('.preworld-pick-item.selected')];
-      const names = selected.map(item => item.querySelector('.preworld-choice-name')?.textContent || '');
-      summary.textContent = names.length ? 'Gekozen: ' + names.join(', ') : 'Nog geen kaarten gekozen';
-      for (const item of grid.querySelectorAll('.preworld-pick-item')) {
-        item.setAttribute('aria-pressed', String(item.classList.contains('selected')));
-        const card = item.querySelector('.preworld-pick-card');
-        const pattern = card?.querySelector('.card-pattern');
-        if (!pattern || !card.clientWidth || !card.clientHeight) continue;
-        const cols = Number(card.dataset.shapeCols) || 1;
-        const rows = Number(card.dataset.shapeRows) || 1;
-        const size = Math.max(1, Math.min(20, Math.floor(
-          Math.min((card.clientWidth - 8 - (cols - 1)*2)/cols,
-                   (card.clientHeight - 8 - (rows - 1)*2)/rows))));
-        pattern.style.gridTemplateColumns = 'repeat(' + cols + ', ' + size + 'px)';
-        pattern.style.gridTemplateRows = 'repeat(' + rows + ', ' + size + 'px)';
-        for (const cell of pattern.querySelectorAll('.card-cell')) {
-          cell.style.width = size + 'px';
-          cell.style.height = size + 'px';
-        }
-      }
-    };
-    new MutationObserver(refresh).observe(grid, {childList:true, subtree:true, attributes:true, attributeFilter:['class']});
-    new ResizeObserver(refresh).observe(grid);
-    refresh();
-  }
-  document.addEventListener('DOMContentLoaded', setupStarterPicker);
   addEventListener('resize', schedule);
   document.addEventListener('DOMContentLoaded', schedule);
 })();

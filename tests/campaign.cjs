@@ -1,0 +1,172 @@
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const {pathToFileURL} = require('node:url');
+const {chromium} = require('playwright');
+
+(async () => {
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE || undefined});
+  const errors = [];
+  try {
+    const page = await browser.newPage({viewport:{width:1366,height:768},hasTouch:true});
+    page.setDefaultTimeout(5000);
+    page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => localStorage.setItem('locus_tutorial_v1_done','1'));
+    await page.goto(pathToFileURL(path.resolve(__dirname,'../index.html')).href);
+    const grid = page.locator('#preworld-pick-grid');
+    await grid.waitFor();
+    for (const [width,height] of [[320,568],[390,844],[844,390],[768,1024],[1366,768]]) {
+      await page.setViewportSize({width,height});
+      await page.waitForTimeout(300);
+      const issues = await grid.evaluate(g => {
+        const bad = [];
+        for (const item of g.children) {
+          const box = item.getBoundingClientRect();
+          for (const child of item.querySelectorAll('i,.preworld-choice-name,.preworld-cost')) {
+            const b = child.getBoundingClientRect();
+            if (b.width < 1 || b.left < box.left-1 || b.right > box.right+1 || b.bottom > box.bottom+1 || b.top < box.top-1)
+              bad.push(item.dataset.key);
+          }
+          if (item.querySelectorAll('i').length !== Number(item.dataset.cost)) bad.push('cost');
+        }
+        if (g.scrollWidth > g.clientWidth+1) bad.push('horizontal overflow');
+        const confirm = document.querySelector('#preworld-pick-confirm').getBoundingClientRect();
+        if (confirm.bottom > innerHeight || confirm.height < 44 || confirm.top < g.getBoundingClientRect().bottom) bad.push('confirm');
+        return bad;
+      });
+      assert.deepEqual(issues,[], 'card layout ' + width);
+    }
+    const pick = cost => grid.locator('[data-cost="' + cost + '"]').first();
+    await pick(5).tap();
+    assert.equal(await pick(5).getAttribute('aria-pressed'),'true');
+    assert.equal(await grid.locator('[data-cost="5"]:enabled').count(),1);
+    await pick(5).tap();
+    assert.equal(await page.locator('#preworld-pick-budget').textContent(),'9');
+    for (const cost of [2,3,4]) await pick(cost).tap();
+    assert.equal(await page.locator('#preworld-pick-budget').textContent(),'0');
+    await page.locator('#preworld-pick-confirm').tap();
+    await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(() => ownedDeckBlueprints.length),9);
+    assert.equal(await page.locator('[data-zone=green] .table-edge:visible').count(),0);
+    console.log('PASS starter shapes, touch, budget, green navigation');
+
+    const snapshot = () => page.evaluate(() => ({
+      level:currentLevel, objective:currentObjectiveId, coins:getSpendableCoinCount(),
+      hand:currentHand.map(c => [c.blueprintId,c.shapeName,c.color.name,!!c.isDeckCopy,!!c.isLuckyCopy]),
+      pile:drawPile.map(c => c.blueprintId),
+      cells:[...document.querySelectorAll('#board .cell:not(.void-cell)')].map(c =>
+        [c.dataset.x,c.dataset.y,c.classList.contains('gold-cell'),c.classList.contains('bold-cell'),
+          c.classList.contains('active'),c.classList.contains('portal-cell'),c.classList.contains('end-cell'),c.querySelector('.symbol')?.className].join('/'))
+    }));
+    for (const level of [1,12,22]) {
+      await page.evaluate(n => {
+        starterPicksDoneByWorld = {1:true,2:true,3:true,4:true};
+        portalsActive = n >= 11;
+        UPGRADES.coinMaster.purchased = true;
+        UPGRADES.extraHandSize.purchased = true;
+        UPGRADES.luckyDraw.purchased = true;
+        startLevel(n, {openingSeed:8723+n});
+      },level);
+      const before = await snapshot();
+      await page.reload();
+      const after = await snapshot();
+      for (const key of Object.keys(before)) assert.deepEqual(after[key],before[key], 'reload ' + level + ' ' + key);
+    }
+    console.log('PASS reload across three worlds, objectives, cards, coins and maps');
+
+    const checks = await page.evaluate(() => {
+      const checks = {};
+      const back = () => { undoInlineAllowUndoAt = 0; undo(); };
+      startLevel(1);
+      const zone = document.getElementById('purple-zone');
+      const color = colors.find(c => c.name === 'paars');
+      const testCard = (extras) => {
+        const card = currentHand[0];
+        Object.assign(card, {color, matrix:[[1]],isBonusBoost:false,isBonusEcho:false}, extras);
+        selectedCardId = card.id;
+        const coins = getCoinStateSnapshot();
+        const result = placeShape(zone,3,3,card.matrix,color);
+        if (card.isBonusEcho) result.bonuses = [{},{}];
+        finalizeCardPlacement(result,coins);
+      };
+      const count = currentHand.length;
+      testCard({isBonusEcho:true,bonusEchoVariant:'replay'});
+      checks.echo = currentHand.some(c => c.isBonusEchoReplayCopy);
+      back();
+      checks.undoEcho = currentHand.length === count && !currentHand.some(c => c.isBonusEchoReplayCopy);
+      testCard({isBonusBoost:true});
+      checks.boost = bonusBoostActiveColors.size === 1;
+      back();
+      checks.undoBoost = bonusBoostActiveColors.size === 0;
+      freePlacementsRemaining = 1;
+      const coins = getCoinStateSnapshot();
+      finalizeBonusPlacement(placeShape(zone,3,3,[[1]],color),coins,{colorKey:'free'});
+      checks.spent = freePlacementsRemaining === 0;
+      back();
+      checks.refunded = freePlacementsRemaining === 1 && !zone.querySelector('.cell.active');
+      const gold = zone.querySelector('.gold-cell:not(.void-cell)');
+      const balance = getSpendableCoinCount(), collected = coinsCollectedThisLevel;
+      const previous = getCoinStateSnapshot();
+      const goldPlacement = placeShape(zone,+gold.dataset.x,+gold.dataset.y,[[1]],color);
+      selectedCardId = currentHand[0].id;
+      finalizeCardPlacement(goldPlacement,previous);
+      checks.gold = coinsCollectedThisLevel === collected + 1;
+      back();
+      checks.undoGold = getSpendableCoinCount() === balance && coinsCollectedThisLevel === collected;
+      checks.overhang = canPlace(zone,-1,0,[[2,1]]);
+      checks.prices = getEffectiveUpgradeCost('coinMaster') === 8 &&
+        [50,75,150,200].map(n => calculateCoinsForScore(n,true)).join() === '5,6,9,10';
+      startLevel(31);
+      const green = currentHand.find(c => c.color.name === 'groen');
+      checks.green = !!green && cardHasPlayablePlacement(green);
+      checks.keyPrice = !isUpgradeAvailable('world4StarterKey') && isUpgradeAvailable('world4StarterKey',33);
+      const purple = document.getElementById('purple-zone');
+      const locked = getCell(purple,5,4);
+      locked.dataset.lockedDoorId = 'test-locked';
+      const placed = placeShape(purple,4,4,[[1,2]],color);
+      checks.blocked = placed?.cells.length === 1 && !locked.classList.contains('active');
+      delete locked.dataset.lockedDoorId;
+      return checks;
+    });
+    for (const [name,val] of Object.entries(checks)) assert.equal(val,true,name);
+    console.log('PASS optional cells, Undo, free blocks, upgrades, Citadel opening');
+    await page.evaluate(() => {
+      startLevel(31);
+      const card = currentHand.find(c => c.color.name === 'groen');
+      const zone = document.querySelector('#green-zone');
+      const start = zone.querySelector('.w4-green-start');
+      const coins = getCoinStateSnapshot();
+      card.matrix = [[1]];
+      selectedCardId = card.id;
+      const result = placeShape(zone,+start.dataset.x,+start.dataset.y,card.matrix,card.color);
+      finalizeCardPlacement(result,coins);
+      freePlacementsRemaining = 1;
+      bonusInventory.green = 3;
+      saveGameState();
+    });
+    const resume = await snapshot();
+    await page.reload();
+    const restored = await snapshot();
+    for (const key of Object.keys(resume)) assert.deepEqual(restored[key],resume[key],'Citadel ' + key);
+    assert.deepEqual(await page.evaluate(() => [nonGoldenCardPlayedThisTurn,cardsPlayedThisTurn,freePlacementsRemaining,bonusInventory.green]),[true,1,1,3]);
+    const end = await page.evaluate(() => {
+      startLevel(1);
+      drawPile = [];
+      currentHand = [{matrix:[[1]],color:{name:'geen'}}];
+      renderCurrentHand();
+      document.querySelector('#new-cards-btn').click();
+      const lastHand = roundModalLayer.classList.contains('show');
+      hideAllModals();
+      startLevel(40);
+      // Exercise the completion UI separately from the mechanics of the final puzzle.
+      const original = window.LocusWorld4.isPrimaryComplete;
+      window.LocusWorld4.isPrimaryComplete = () => true;
+      showRoundModal(true,360,22);
+      const finale = roundModalLayer.classList.contains('campaign-finished') && !roundModalNext.offsetWidth && !!roundModalRestart.offsetWidth;
+      window.LocusWorld4.isPrimaryComplete = original;
+      return {lastHand, finale};
+    });
+    assert.deepEqual(end,{lastHand:true,finale:true});
+    assert.deepEqual(errors,[]);
+    console.log('PASS Citadel save, turn limit and remaining bonus');
+  } finally { await browser.close(); }
+})().catch(err => {console.error(err); process.exitCode = 1;});

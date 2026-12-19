@@ -226,7 +226,7 @@ async function open(width, height, touch) {
     await d.waitForTimeout(350);
     const count=await d.locator('.table-zone-frame:visible').count();
     assert.equal(count,level===32?3:5,`visible zones at level ${level}`);
-    // Normal saves intentionally restart the level with a fresh hand (existing game behavior).
+    // Normal saves rebuild the same opening. Full reload checks live in campaign.cjs.
     const snapshot=await d.evaluate(()=>{
       saveGameState();
       return {level:currentLevel,zones:[...document.querySelectorAll('.table-zone-frame')].filter(e=>!e.hidden).length,hand:currentHand.length};
