@@ -435,8 +435,24 @@
     const fitCols = phone ? Math.max(cols, mobileReference) : cols;
     const fitRows = phone ? Math.max(rows, mobileReference) : rows;
     const minimum = citadel ? (phone ? 27 : 25) : 14;
-    const cell = Math.floor(Math.max(minimum, Math.min(phone ? 44 : 34,
+    let cell = Math.floor(Math.max(minimum, Math.min(phone ? 44 : 34,
       (viewport.clientWidth - 28) / fitCols - 2, (viewport.clientHeight - 50) / fitRows - 2)));
+    // In the introductory world, fit the visible rectangular grids together
+    // when possible. Keep a readable minimum and retain pan for larger maps.
+    if (worldInfo?.world === 1) {
+      for (const [, item] of visible) {
+        const z = item.zone;
+        if (!z.clientWidth || !z.clientHeight) continue;
+        const grids = [...z.querySelectorAll('.grid')];
+        if (grids.length !== 1 || grids[0].querySelector('.root-cell')) continue;
+        const g = grids[0];
+        const c = Number(g.dataset.cols), r = Number(g.dataset.rows);
+        if (!(c > 0 && r > 0)) continue;
+        const fit = Math.floor(Math.min((z.clientWidth - 28 - (c-1)*2)/c,
+          (z.clientHeight - 50 - (r-1)*2)/r));
+        cell = Math.min(cell, Math.max(minimum, fit));
+      }
+    }
     setStyleIfChanged(document.body.style, '--table-cell-size', `${cell}px`);
     const menuButton = $('menu-toggle').getBoundingClientRect();
     $('controls').style.setProperty('--table-menu-top', `${menuButton.bottom + 8}px`);
