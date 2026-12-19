@@ -88,7 +88,7 @@
       zone.addEventListener('keydown', e => {
         if (e.target !== zone || !e.key.startsWith('Arrow')) return;
         const map = {ArrowLeft:'left', ArrowRight:'right', ArrowUp:'top', ArrowDown:'bottom'};
-        if (map[e.key]) { e.preventDefault(); cues[map[e.key]].click(); }
+        if (map[e.key] && !cues[map[e.key]].hidden) { e.preventDefault(); cues[map[e.key]].click(); }
       });
       bindPan(zone);
       const tab = button(`${name} speelgebied`, '', 'table-tab');
@@ -141,9 +141,25 @@
     const item = frames.get(key);
     if (!item) return;
     const {zone, frame, cues} = item;
-    const edges = {left: zone.scrollLeft > 2, top: zone.scrollTop > 2,
-      right: zone.scrollWidth - zone.clientWidth - zone.scrollLeft > 2,
-      bottom: zone.scrollHeight - zone.clientHeight - zone.scrollTop > 2};
+    // Scrollable padding and invisible grid placeholders are not playable space.
+    const rect = zone.getBoundingClientRect();
+    const left = rect.left + zone.clientLeft, top = rect.top + zone.clientTop;
+    const right = left + zone.clientWidth, bottom = top + zone.clientHeight;
+    const edges = {left:false, top:false, right:false, bottom:false};
+    if (zone.clientWidth && zone.clientHeight) {
+      for (const cell of zone.querySelectorAll('.cell:not(.void-cell), .root-cell:not(.void-cell)')) {
+        if (!cell.getClientRects().length || getComputedStyle(cell).visibility === 'hidden') continue;
+        const b = cell.getBoundingClientRect();
+        edges.left ||= b.left < left - 2;
+        edges.right ||= b.right > right + 2;
+        edges.top ||= b.top < top - 2;
+        edges.bottom ||= b.bottom > bottom + 2;
+      }
+      edges.left &&= zone.scrollLeft > 2;
+      edges.top &&= zone.scrollTop > 2;
+      edges.right &&= zone.scrollWidth - zone.clientWidth - zone.scrollLeft > 2;
+      edges.bottom &&= zone.scrollHeight - zone.clientHeight - zone.scrollTop > 2;
+    }
     for (const [dir, more] of Object.entries(edges)) {
       cues[dir].hidden = !more || !zone.clientWidth;
       frame.classList.toggle(`more-${dir}`, more);
@@ -483,6 +499,41 @@
     return parseFloat(zone && getComputedStyle(zone).getPropertyValue('--cell-size')) || 26;
   }
   window.LocusTable = {enabled, layout, schedule, focus, suspend, fitCards, zoneForColor, cellSize};
+  // Keep the starter preview independent of the current board's cell size.
+  function setupStarterPicker() {
+    const grid = $('preworld-pick-grid');
+    if (!grid) return;
+    const summary = document.createElement('p');
+    summary.id = 'preworld-selection-summary';
+    summary.setAttribute('aria-live', 'polite');
+    grid.after(summary);
+    const refresh = () => {
+      const selected = [...grid.querySelectorAll('.preworld-pick-item.selected')];
+      const names = selected.map(item => item.querySelector('.preworld-choice-name')?.textContent || '');
+      summary.textContent = names.length ? 'Gekozen: ' + names.join(', ') : 'Nog geen kaarten gekozen';
+      for (const item of grid.querySelectorAll('.preworld-pick-item')) {
+        item.setAttribute('aria-pressed', String(item.classList.contains('selected')));
+        const card = item.querySelector('.preworld-pick-card');
+        const pattern = card?.querySelector('.card-pattern');
+        if (!pattern || !card.clientWidth || !card.clientHeight) continue;
+        const cols = Number(card.dataset.shapeCols) || 1;
+        const rows = Number(card.dataset.shapeRows) || 1;
+        const size = Math.max(1, Math.min(20, Math.floor(
+          Math.min((card.clientWidth - 8 - (cols - 1)*2)/cols,
+                   (card.clientHeight - 8 - (rows - 1)*2)/rows))));
+        pattern.style.gridTemplateColumns = 'repeat(' + cols + ', ' + size + 'px)';
+        pattern.style.gridTemplateRows = 'repeat(' + rows + ', ' + size + 'px)';
+        for (const cell of pattern.querySelectorAll('.card-cell')) {
+          cell.style.width = size + 'px';
+          cell.style.height = size + 'px';
+        }
+      }
+    };
+    new MutationObserver(refresh).observe(grid, {childList:true, subtree:true, attributes:true, attributeFilter:['class']});
+    new ResizeObserver(refresh).observe(grid);
+    refresh();
+  }
+  document.addEventListener('DOMContentLoaded', setupStarterPicker);
   addEventListener('resize', schedule);
   document.addEventListener('DOMContentLoaded', schedule);
 })();
