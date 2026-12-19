@@ -499,6 +499,41 @@
     return parseFloat(zone && getComputedStyle(zone).getPropertyValue('--cell-size')) || 26;
   }
   window.LocusTable = {enabled, layout, schedule, focus, suspend, fitCards, zoneForColor, cellSize};
+  // Keep the starter preview independent of the current board's cell size.
+  function setupStarterPicker() {
+    const grid = $('preworld-pick-grid');
+    if (!grid) return;
+    const summary = document.createElement('p');
+    summary.id = 'preworld-selection-summary';
+    summary.setAttribute('aria-live', 'polite');
+    grid.after(summary);
+    const refresh = () => {
+      const selected = [...grid.querySelectorAll('.preworld-pick-item.selected')];
+      const names = selected.map(item => item.querySelector('.preworld-choice-name')?.textContent || '');
+      summary.textContent = names.length ? 'Gekozen: ' + names.join(', ') : 'Nog geen kaarten gekozen';
+      for (const item of grid.querySelectorAll('.preworld-pick-item')) {
+        item.setAttribute('aria-pressed', String(item.classList.contains('selected')));
+        const card = item.querySelector('.preworld-pick-card');
+        const pattern = card?.querySelector('.card-pattern');
+        if (!pattern || !card.clientWidth || !card.clientHeight) continue;
+        const cols = Number(card.dataset.shapeCols) || 1;
+        const rows = Number(card.dataset.shapeRows) || 1;
+        const size = Math.max(1, Math.min(20, Math.floor(
+          Math.min((card.clientWidth - 8 - (cols - 1)*2)/cols,
+                   (card.clientHeight - 8 - (rows - 1)*2)/rows))));
+        pattern.style.gridTemplateColumns = 'repeat(' + cols + ', ' + size + 'px)';
+        pattern.style.gridTemplateRows = 'repeat(' + rows + ', ' + size + 'px)';
+        for (const cell of pattern.querySelectorAll('.card-cell')) {
+          cell.style.width = size + 'px';
+          cell.style.height = size + 'px';
+        }
+      }
+    };
+    new MutationObserver(refresh).observe(grid, {childList:true, subtree:true, attributes:true, attributeFilter:['class']});
+    new ResizeObserver(refresh).observe(grid);
+    refresh();
+  }
+  document.addEventListener('DOMContentLoaded', setupStarterPicker);
   addEventListener('resize', schedule);
   document.addEventListener('DOMContentLoaded', schedule);
 })();
