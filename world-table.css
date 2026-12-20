@@ -715,3 +715,126 @@ body.table-ui #round-modal .modal-summary-line > span { text-align:right; }
 @media (prefers-reduced-motion:reduce) {
   #preworld-pick-modal *, #tutorial-overlay * { animation:none !important; transition:none !important; }
 }
+
+/* Campaign shop. Only the offers scroll, even in landscape on a phone. */
+#shop-modal-layer.campaign-shop {
+  padding:6px;
+  & #shop-modal {
+    --gap:clamp(7px,1.4vw,14px);
+    display:flex; flex-direction:column; box-sizing:border-box; width:min(820px,96vw) !important;
+    max-width:96vw !important; height:auto !important; max-height:96dvh !important; min-height:0;
+    margin:auto; overflow:hidden; padding:clamp(12px,2.4vw,24px) !important;
+    border-radius:20px; border:1px solid #385169; text-align:left;
+    background:linear-gradient(155deg,#1b3146,#101e2d 66%) !important;
+    font:500 14px/1.35 system-ui,sans-serif; color:#f2f6fb; gap:0;
+  }
+  & #shop-modal > * { flex:none; margin:0; }
+  & #shop-modal .shop-modal-header {
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    position:static !important; padding:0 !important; margin:0 !important; border:0 !important; background:none !important; gap:8px !important;
+  }
+  & #shop-modal-title { margin:0 auto 0 0 !important; padding:0; font:750 clamp(22px,4vw,28px)/1.2 system-ui; }
+  & #shop-modal-close {
+    position:static; transform:none; order:3; padding:0; width:42px; height:42px; min-width:42px;
+    background:#ffffff0b !important; border:1px solid #425d74; border-radius:12px; box-shadow:none;
+    display:grid; place-items:center; font:400 25px/1 system-ui;
+  }
+  & #shop-coin-display {
+    display:flex; align-items:center; gap:7px; padding:6px 12px; position:static;
+    background:#ffd57614; border:1px solid #ffda7c55; border-radius:14px; box-shadow:none;
+    color:#ffda7c; transform:none; margin:0;
+  }
+  & #shop-coin-display::before,& .shop-section-title::before,& .shop-card::before,& .shop-card::after { display:none !important; }
+  & #shop-coin-display .shop-coin-label { font:600 13px system-ui; text-transform:none; letter-spacing:0; color:inherit; }
+  & #shop-coin-balance { color:inherit; font:750 18px system-ui; padding:0 0 0 24px; min-width:0; background:none; }
+  & #shop-modal-message { display:block; text-align:left; font:500 14px/1.35 system-ui; padding:2px 0 12px; }
+  & #shop-modal .shop-content-grid {
+    display:block; min-height:0; flex:0 1 auto; overflow:auto; overscroll-behavior:contain;
+    scrollbar-width:thin; scrollbar-color:#597792 transparent; padding:0 2px 2px 0;
+  }
+  & .shop-lower-grid, & .shop-section {
+    background:none; border:none; box-shadow:none; padding:0; min-height:0; margin:0;
+    width:auto; max-width:none; display:block; overflow:visible;
+  }
+  & .shop-section-title {
+    text-align:left; font:700 13px/1.3 system-ui; text-transform:uppercase; letter-spacing:.09em;
+    border:none; margin:0 0 8px; padding:0;
+  }
+  & .shop-upgrades-section { margin-top:16px; }
+  & #shop-card-options,& #shop-upgrade-container {
+    display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--gap);
+    align-items:stretch; width:100%; overflow:visible; margin:0; padding:0; max-height:none;
+  }
+  & #shop-modal :is(.shop-card,.shop-upgrade-card) {
+    display:flex; flex-direction:column; align-items:stretch; gap:6px; justify-content:flex-start;
+    box-sizing:border-box; min-height:0 !important; height:auto !important; min-width:0 !important;
+    max-width:none !important; width:100% !important; padding:var(--gap); margin:0;
+    border:1px solid #38516a !important; border-radius:15px; background:#1b3045 !important;
+    box-shadow:none !important; transform:none; overflow:hidden;
+  }
+  & #shop-modal .shop-card-random:not(.is-bought) {
+    border-style:dashed !important; border-color:#9885b5 !important;
+    background:linear-gradient(155deg,#3b3758,#252e48) !important;
+  }
+  & .offer-label { font:700 14px system-ui; text-transform:capitalize; text-align:center; }
+  & .offer-piece {
+    height:clamp(65px,12dvh,100px); font:800 48px/1 system-ui; text-align:center; color:#d5bfef;
+    display:grid; place-items:center; grid-template:100% / 100%;
+  }
+  & .offer-piece .preworld-pick-card { width:100%; height:100%; display:grid; place-content:center; container-type:size; }
+  & #shop-modal .is-bought { border-color:#72baa7 !important; background:#1b3c42 !important; }
+  & #shop-modal .is-bought button:disabled { background:none !important; color:#9fe0c6 !important; }
+  & :is(.shop-card-actions,.shop-upgrade-actions) { margin:auto 0 0; padding:0; width:100%; }
+  & #shop-modal :is(.shop-card-actions,.shop-upgrade-actions) button,& #shop-modal-skip {
+    display:flex; gap:6px; align-items:center; justify-content:center; width:100%; border:0;
+    color:#f3f8ff !important; background:#35618a !important; padding:6px 4px; min-height:44px;
+    box-shadow:none; font:700 14px/1.2 system-ui; text-transform:none; letter-spacing:0; border-radius:10px;
+    margin:0; white-space:normal; cursor:pointer;
+  }
+  & :is(.shop-card-actions,.shop-upgrade-actions) b { display:flex; align-items:center; gap:4px; color:#ffe19a; }
+  & :is(.shop-card-actions,.shop-upgrade-actions) b::after {
+    content:''; width:11px; height:11px; border-radius:50%; background:#ffdb82; box-shadow:inset 0 0 0 2px #e2ab47;
+  }
+  & #shop-modal :is(.shop-card,.shop-upgrade-card) button:disabled {
+    color:#b1c6da !important; background:#ffffff0c !important; opacity:1 !important; cursor:default;
+  }
+  & #shop-modal button:hover:enabled { filter:brightness(1.15); }
+  & #shop-modal :is(button,summary):focus-visible { outline:2px solid #ffda7c; outline-offset:-3px; }
+  & #shop-upgrade-container > :not(.shop-upgrade-card) { grid-column:1/-1; }
+  & #shop-upgrade-container > .shop-upgrade-group-title:first-of-type { display:none; }
+  & #shop-upgrade-container .shop-upgrade-header { display:flex; gap:6px; align-items:center; text-align:left; font:700 15px system-ui; margin:0; }
+  & #shop-upgrade-container .shop-upgrade-desc { font:500 13px/1.4 system-ui; margin:0 0 5px; padding:0; text-align:left; }
+  & #shop-upgrade-container details { margin:0; padding:0; background:none; border:none; }
+  & #shop-upgrade-container summary { padding:9px 0; cursor:pointer; font:650 14px system-ui; color:#c6ddf1; }
+  & #shop-upgrade-container .shop-more-upgrades .shop-upgrade-card { margin-bottom:8px; }
+  & #shop-modal .modal-actions {
+    display:flex; justify-content:space-between !important; flex-wrap:nowrap !important; align-items:center; gap:8px; border-top:1px solid #344d63;
+    margin-top:12px !important; padding:12px 0 0; background:none;
+  }
+  & #shop-deck-count { color:#c1d9ef; font:600 14px system-ui; }
+  & #shop-modal #shop-modal-skip {
+    flex:none; width:auto; min-width:148px; padding:8px 18px;
+    background:#ffda7c !important; color:#1b2832 !important;
+  }
+  @media (max-width:620px) {
+    & #shop-upgrade-container { grid-template-columns:1fr; }
+    & .offer-label { font-size:clamp(11px,3vw,14px); }
+    & #shop-modal .shop-card { padding:8px 4px 4px; border-radius:12px; }
+    & #shop-modal .shop-card-actions button { gap:3px; font-size:12px; }
+    & #shop-modal #shop-modal-skip { min-width:114px; padding:8px; }
+    & #shop-deck-count { font-size:12px; }
+    & #shop-modal-message { font-size:13px; padding-top:7px; }
+  }
+  @media (max-height:490px) {
+    & #shop-modal { padding:9px 14px !important; }
+    & #shop-modal-message { font-size:12px; padding-bottom:6px; }
+    & .shop-cards-section .shop-section-title { display:none; }
+    & #shop-modal .shop-card { padding:5px; gap:2px; }
+    & .offer-piece { height:54px; }
+    & #shop-modal .modal-actions { margin-top:6px !important; padding-top:6px; }
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    & .is-bought .offer-piece { animation:shop-reveal .3s ease-out; }
+  }
+}
+@keyframes shop-reveal { from { opacity:.25; transform:scale(.88); } }

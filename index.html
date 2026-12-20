@@ -12121,11 +12121,11 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 
 	</style>
 	<link rel="stylesheet" href="responsive.css?v=20260914-final1">
-	<link rel="stylesheet" href="world-table.css?v=20261219-2">
-	<link rel="stylesheet" href="world4-citadel.css?v=20261219-2">
-	<script src="world-table.js?v=20261219-2"></script>
-	<script src="world4-citadel.js?v=20261219-2"></script>
-	<script src="world4-polish.js?v=20261219-2"></script>
+	<link rel="stylesheet" href="world-table.css?v=20261219-3">
+	<link rel="stylesheet" href="world4-citadel.css?v=20261219-3">
+	<script src="world-table.js?v=20261219-3"></script>
+	<script src="world4-citadel.js?v=20261219-3"></script>
+	<script src="world4-polish.js?v=20261219-3"></script>
 	<script>
     // Simple menu toggle: toggles .open on #controls and .active on #menu-toggle
     document.addEventListener('DOMContentLoaded', function() {
@@ -12450,15 +12450,15 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 						<span class="shop-coin-balance" id="shop-coin-balance" aria-live="polite" aria-atomic="true">0</span>
 					</div>
 				</div>
-				<p id="shop-modal-message">Besteed je munten aan kaarten, upgrades of bonussen.</p>
+				<p id="shop-modal-message" role="status">Besteed je munten aan kaarten, upgrades of bonussen.</p>
 				<div class="shop-content-grid">
 					<div class="shop-section shop-cards-section">
-						<h3 class="shop-section-title">🃏 Kaarten</h3>
+						<h3 class="shop-section-title">Kaarten</h3>
 						<div id="shop-card-options" class="shop-card-list"></div>
 					</div>
 					<div class="shop-lower-grid">
 						<div class="shop-section shop-upgrades-section">
-							<h3 class="shop-section-title">⚙️ Upgrades</h3>
+							<h3 class="shop-section-title">Upgrades</h3>
 							<div id="shop-upgrade-container" class="shop-upgrade-container"></div>
 						</div>
 						<div class="shop-section shop-bonus-section">
@@ -12472,6 +12472,7 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 					</div>
 				</div>
 				<div class="modal-actions">
+					<span id="shop-deck-count" hidden></span>
 					<button id="shop-modal-skip">Naar volgend level</button>
 				</div>
 			</div>
@@ -12763,30 +12764,26 @@ let shopLevel2Used = false;
 		wildcardCards: {
 			id: 'wildcardCards',
 			name: 'Multikleur Kaarten',
-			description: 'Ontgrendel multikleur kaarten die op elk grid geplaatst kunnen worden.',
+			description: 'Kies één multikleurkaart. Je hebt daarna 20% kans op multikleur bij een verrassing, of 50% met Boost.',
 			cost: 13,
 			icon: '🌈',
 			purchased: false,
 			shopChance: 0.35,
 			onPurchase: () => {
 				showObjectiveToast('🌈 Multikleur kaarten ontgrendeld! Kies meteen 1 multikleur kaart.');
-				setTimeout(() => {
-					openMulticolorRewardPicker();
-				}, 80);
+				openMulticolorRewardPicker();
 			}
 		},
 		miniPack34: {
 			id: 'miniPack34',
 			name: 'Compact Deck',
-			description: 'Koop 3 mini-kaarten (max. 3 blokjes): kies 1 uit 3, drie keer.',
+			description: 'Kies drie keer één van drie minikaarten met elk maximaal drie blokjes.',
 			cost: 8,
 			icon: '📦',
 			purchased: false,
 			onPurchase: () => {
 				showObjectiveToast('📦 Compact Deck gekocht! Kies je 3 kaarten.');
-				setTimeout(() => {
-					startMini34RewardSequence();
-				}, 80);
+				startMini34RewardSequence();
 			}
 		},
 		goldenCards: {
@@ -12799,9 +12796,7 @@ let shopLevel2Used = false;
 			onPurchase: () => {
 				showObjectiveToast('✨ Gouden kaarten ontgrendeld! Kies meteen 1 gouden kaart.');
 				// Immediate reward: let the player pick 1 of 3 golden cards.
-				setTimeout(() => {
-					openGoldenUnlockModal();
-				}, 80);
+				openGoldenUnlockModal();
 			}
 		},
 		extraHandSize: {
@@ -12859,12 +12854,12 @@ let shopLevel2Used = false;
 		multicolorBoost: {
 			id: 'multicolorBoost',
 			name: 'Multikleur Boost',
-			description: '100% meer kans op multikleur tetris blokken (ook bij random shop).',
+			description: 'Meer multikleurkaarten in de winkel. Bij de verrassingskaart stijgt de kans naar 50%.',
 			cost: 10,
 			icon: '🌈',
 			purchased: false,
 			onPurchase: () => {
-				showObjectiveToast('🌈 Multikleur Boost actief! Dubbele kans op rainbow blokken.');
+				showObjectiveToast('🌈 Multikleur Boost actief! Nu 50% kans op multikleur bij een verrassingskaart.');
 			}
 		},
 		luckyDraw: {
@@ -13098,7 +13093,7 @@ let shopLevel2Used = false;
 
 	function getEffectiveUpgradeCost(upgradeId) {
 		const base = Number(UPGRADES?.[upgradeId]?.cost) || 0;
-		if (Number(currentWorld || 1) >= 2 && isWorld2Upgrade(upgradeId)) return base * 2;
+		if (getWorldAndSubLevel(currentLevel).world >= 2 && isWorld2Upgrade(upgradeId)) return base * 2;
 		return base;
 	}
 
@@ -13287,47 +13282,24 @@ let shopLevel2Used = false;
 	// Removed placeMegaBonus - merged into unified shop system
 
 	function openBonusShopModal(specificColor = null) {
+		if (specificColor && !getBonusMeta(specificColor)) return;
 		// Toon de bonus sectie als modal
 		showObjectiveToast('♦ Mega Bonus Shop geopend!');
 		// We hergebruiken de bestaande shop modal maar tonen alleen bonussen
 		const shopModalLayer = document.getElementById('shop-modal-layer');
 		const shopModalTitle = document.getElementById('shop-modal-title');
 		const shopModalMessage = document.getElementById('shop-modal-message');
-		const shopCardOptions = document.getElementById('shop-card-options');
-		const upgradesSection = document.querySelector('.shop-upgrades-section');
-		const bonusSection = document.querySelector('.shop-bonus-section');
 		const shopBonusContainer = document.getElementById('shop-bonus-container');
 		
 		if (!shopModalLayer || !shopBonusContainer) return;
 		
-		// Verberg kaarten en upgrades volledig in bonus shop
-		if (shopCardOptions) shopCardOptions.closest('.shop-cards-section').style.display = 'none';
-		if (upgradesSection) upgradesSection.style.display = 'none';
-		
-		// Toon alleen bonussen - zet parent grid om naar single column
-		const shopContentGrid = document.querySelector('.shop-content-grid');
-		if (shopContentGrid) {
-			shopContentGrid.style.gridTemplateColumns = '1fr';
-		}
-		if (bonusSection) {
-			bonusSection.style.display = '';
-			const shopLowerGrid = bonusSection.closest('.shop-lower-grid');
-			if (shopLowerGrid) shopLowerGrid.style.display = 'none';
-			const parent = bonusSection.parentElement;
-			if (parent && parent.classList.contains('shop-lower-grid')) {
-				shopContentGrid.appendChild(bonusSection);
-			}
-		}
-		
-		// Update bonus UI om bonussen te tonen
-		updateShopBonusUI();
-		updateShopCoinDisplay();
+		showBonusSection();
 		if (shopModalTitle) shopModalTitle.innerHTML = '<span class="diamond-glyph">♦</span> Mega Bonus Shop';
 		if (shopModalMessage) {
 			const coins = getSpendableCoinCount();
-			shopModalMessage.textContent = coins >= 5
-				? `Koop een bonus upgrade voor 5 munten!`
-				: 'Je hebt niet genoeg munten (5 🪙 nodig).';
+			shopModalMessage.textContent = specificColor
+				? (coins >= 5 ? 'Koop een bonusblok voor 5 munten.' : 'Je hebt 5 munten nodig.')
+				: 'Kies een kleur om je bonus blijvend te verbeteren.';
 		}
 		
 		// Filter bonus container om alleen de specifieke kleur te tonen als opgegeven
@@ -13342,11 +13314,11 @@ let shopLevel2Used = false;
 			
 			const bonusHeader = document.createElement('div');
 			bonusHeader.classList.add('shop-bonus-header');
-			bonusHeader.innerHTML = `<span class="bonus-icon" style="background-color: ${meta.bgColor}">${meta.icon}</span><span class="bonus-name">${meta.name}</span>`;
+			bonusHeader.innerHTML = `<span class="bonus-icon" style="background-color: ${meta.colorCode}"></span><span class="bonus-name">${meta.label}</span>`;
 			
 			const bonusDesc = document.createElement('p');
 			bonusDesc.classList.add('shop-bonus-desc');
-			bonusDesc.textContent = `Krijg 1 bonus ${meta.name.toLowerCase()} blok.`;
+			bonusDesc.textContent = `Ontvang één bonusblok in ${meta.colorName}.`;
 			
 			const bonusActions = document.createElement('div');
 			bonusActions.classList.add('shop-bonus-actions');
@@ -13355,19 +13327,14 @@ let shopLevel2Used = false;
 			const megaBonusCost = 5;
 			buyBtn.innerHTML = `Kopen (${megaBonusCost} ${coinIcon()})`;
 			buyBtn.disabled = coins < megaBonusCost;
-			buyBtn.title = coins < megaBonusCost ? 'Onvoldoende munten' : `Koop ${meta.name} bonus`;
+			buyBtn.title = coins < megaBonusCost ? 'Onvoldoende munten' : `Koop bonusblok in ${meta.colorName}`;
 			buyBtn.addEventListener('click', () => {
 				if (spendCoins(megaBonusCost)) {
 					grantBonusCharge(specificColor);
-					shopModalMessage.textContent = `${meta.icon} ${meta.name} bonus gekocht!`;
+					showObjectiveToast(`Bonusblok gekocht in ${meta.colorName}.`);
 					updateShopCoinDisplay();
 					buyBtn.disabled = true;
-					setTimeout(() => {
-						shopModalLayer.classList.remove('show');
-						// Herstel visibility
-						if (shopCardOptions) shopCardOptions.closest('.shop-cards-section').style.display = '';
-						if (shopModalTitle) shopModalTitle.textContent = 'Kaarten & Upgrades';
-					}, 1000);
+					skipShop();
 				}
 			});
 			
@@ -13380,22 +13347,27 @@ let shopLevel2Used = false;
 		
 		updateShopCoinDisplay();
 		shopModalLayer.classList.add('show');
-		
-		// Herstel normale shop bij sluiten
-		const shopSkipBtn = document.getElementById('shop-modal-skip');
-		if (shopSkipBtn) {
-			const originalText = shopSkipBtn.textContent;
-			shopSkipBtn.textContent = 'Sluiten';
-			const handleClose = () => {
-				shopModalLayer.classList.remove('show');
-				shopSkipBtn.textContent = originalText;
-				// Herstel visibility
-				if (shopCardOptions) shopCardOptions.closest('.shop-cards-section').style.display = '';
-				if (shopModalTitle) shopModalTitle.textContent = 'Kaarten & Upgrades';
-				shopSkipBtn.removeEventListener('click', handleClose);
-			};
-			shopSkipBtn.addEventListener('click', handleClose, { once: true });
-		}
+	}
+
+	function showBonusSection() {
+		const content = shopModalLayer.querySelector('.shop-content-grid');
+		const bonus = content.querySelector('.shop-bonus-section');
+		const lower = content.querySelector('.shop-lower-grid');
+		const cards = content.querySelector('.shop-cards-section');
+		const previous = [cards, lower, bonus].map(el => el.style.display);
+		const columns = content.style.gridTemplateColumns;
+		const sibling = bonus.nextSibling;
+		const parent = bonus.parentElement;
+		cards.style.display = lower.style.display = 'none';
+		content.style.gridTemplateColumns = '1fr';
+		bonus.style.display = '';
+		content.appendChild(bonus);
+		shopModalSkip.textContent = 'Sluiten';
+		pendingShopCallback = () => {
+			parent.insertBefore(bonus, sibling);
+			content.style.gridTemplateColumns = columns;
+			[cards.style.display, lower.style.display, bonus.style.display] = previous;
+		};
 	}
 
 	// Objective templates - each level has 5 random candidates
@@ -13427,6 +13399,7 @@ let shopLevel2Used = false;
 				id: 'level-1-yellow-6',
 				description: 'Voltooi 1 kolom in geel.',
 				short: 'Level 1',
+				progress: yellowColumnProgress,
 				check: () => checkYellowFullRows(1)
 			},
 			{
@@ -14967,7 +14940,7 @@ let shopLevel2Used = false;
 	*/
 	let draggedBlock = null;
 	// Version marker to help verify deployed updates on GitHub Pages
-	window.__locusVersion = window.__locusVersion || '20261219-2';
+	window.__locusVersion = window.__locusVersion || '20261219-3';
 	console.debug && console.debug('Locus version:', window.__locusVersion);
 	let GRID_VERSION = 0;
 	function bumpGridVersion() {
@@ -15284,6 +15257,20 @@ let shopLevel2Used = false;
 				}
 			}
 			return true;
+		}
+
+		function yellowColumnProgress() {
+			const columns = new Map();
+			for (const cell of document.querySelectorAll('#yellow-grid .cell:not(.void-cell)')) {
+				const x = cell.dataset.x;
+				if (!columns.has(x)) columns.set(x, { filled:0, size:0 });
+				const col = columns.get(x);
+				col.size++;
+				if (cell.classList.contains('active')) col.filled++;
+			}
+			const best = [...columns.values()].sort((a,b) =>
+				b.filled/b.size - a.filled/a.size || a.size - b.size)[0];
+			return best ? best.filled + '/' + best.size : '';
 		}
 
 		function checkYellowFullRows(targetColumns = 1) {
@@ -16604,56 +16591,14 @@ let shopLevel2Used = false;
 		const shopModalLayer = document.getElementById('shop-modal-layer');
 		const shopModalTitle = document.getElementById('shop-modal-title');
 		const shopModalMessage = document.getElementById('shop-modal-message');
-		const shopCardOptions = document.getElementById('shop-card-options');
-		const upgradesSection = document.querySelector('.shop-upgrades-section');
 		const bonusSection = document.querySelector('.shop-bonus-section');
-		const freePlaceSection = document.querySelector('.shop-freeplace-section');
 		const shopBonusContainer = document.getElementById('shop-bonus-container');
-		const shopContentGrid = document.querySelector('.shop-content-grid');
-		const shopLowerGrid = document.querySelector('.shop-lower-grid');
 
 		if (!shopModalLayer || !shopBonusContainer || !bonusSection) {
 			return grantRandomBonusUpgrade();
 		}
 
-		// Snapshot current layout so we can restore on close.
-		const cardsSection = shopCardOptions ? shopCardOptions.closest('.shop-cards-section') : null;
-		const original = {
-			gridTemplateColumns: shopContentGrid ? shopContentGrid.style.gridTemplateColumns : '',
-			cardsDisplay: cardsSection ? cardsSection.style.display : '',
-			upgradesDisplay: upgradesSection ? upgradesSection.style.display : '',
-			bonusDisplay: bonusSection ? bonusSection.style.display : '',
-			freePlaceDisplay: freePlaceSection ? freePlaceSection.style.display : '',
-			lowerGridDisplay: shopLowerGrid ? shopLowerGrid.style.display : '',
-			bonusParent: bonusSection.parentElement,
-			bonusNext: bonusSection.nextSibling
-		};
-
-		const restoreLayout = () => {
-			if (shopContentGrid) shopContentGrid.style.gridTemplateColumns = original.gridTemplateColumns;
-			if (cardsSection) cardsSection.style.display = original.cardsDisplay;
-			if (upgradesSection) upgradesSection.style.display = original.upgradesDisplay;
-			if (bonusSection) bonusSection.style.display = original.bonusDisplay;
-			if (freePlaceSection) freePlaceSection.style.display = original.freePlaceDisplay;
-			if (shopLowerGrid) shopLowerGrid.style.display = original.lowerGridDisplay;
-			try {
-				if (original.bonusParent && bonusSection.parentElement !== original.bonusParent) {
-					original.bonusParent.insertBefore(bonusSection, original.bonusNext || null);
-				}
-			} catch {}
-		};
-
-		// Show ONLY bonus upgrades with one free offer.
-		if (cardsSection) cardsSection.style.display = 'none';
-		if (upgradesSection) upgradesSection.style.display = 'none';
-		if (freePlaceSection) freePlaceSection.style.display = 'none';
-		if (shopLowerGrid) shopLowerGrid.style.display = 'none';
-		if (shopContentGrid) shopContentGrid.style.gridTemplateColumns = '1fr';
-		if (bonusSection) bonusSection.style.display = '';
-		if (shopContentGrid && bonusSection.parentElement !== shopContentGrid) {
-			shopContentGrid.appendChild(bonusSection);
-		}
-
+		showBonusSection();
 		shopBonusContainer.innerHTML = '';
 		const card = document.createElement('div');
 		card.classList.add('shop-bonus-card');
@@ -16677,14 +16622,7 @@ let shopLevel2Used = false;
 			try { updateShopCoinDisplay(); } catch {}
 			showObjectiveToast(`🏪 Bonus upgrade geclaimd: ${meta.colorName}!`);
 			claimBtn.disabled = true;
-			setTimeout(() => {
-				// Do NOT trigger the global close handler (it calls skipShop()).
-				// We close + restore layout directly to prevent the old shop flashing.
-				try { close(); } catch {
-					shopModalLayer.classList.remove('show');
-					restoreLayout();
-				}
-			}, 250);
+			skipShop();
 		});
 		actions.appendChild(claimBtn);
 		card.append(info, actions);
@@ -16695,47 +16633,6 @@ let shopLevel2Used = false;
 		if (shopModalMessage) shopModalMessage.textContent = 'Je hebt 1 gratis bonus-upgrade gevonden!';
 		try { updateShopCoinDisplay(); } catch {}
 		shopModalLayer.classList.add('show');
-
-		const shopSkipBtn = document.getElementById('shop-modal-skip');
-		const shopCloseBtn = document.getElementById('shop-modal-close');
-		let skipOriginalText = null;
-		const close = () => {
-			if (shopSkipBtn && skipOriginalText !== null) {
-				shopSkipBtn.textContent = skipOriginalText;
-			}
-			if (shopModalLayer) {
-				shopModalLayer.classList.remove('show');
-				delete shopModalLayer.dataset.mode;
-			}
-			setTimeout(restoreLayout, 220);
-		};
-		if (shopSkipBtn) {
-			skipOriginalText = shopSkipBtn.textContent;
-			shopSkipBtn.textContent = 'Sluiten';
-			shopSkipBtn.addEventListener('click', (e) => {
-				e.preventDefault();
-				e.stopImmediatePropagation();
-				close();
-			}, { once: true, capture: true });
-			shopSkipBtn.addEventListener('touchend', (e) => {
-				e.preventDefault();
-				e.stopImmediatePropagation();
-				close();
-			}, { once: true, capture: true });
-		}
-		if (shopCloseBtn) {
-			// Capture phase + stopImmediatePropagation so the global handler (skipShop) won't run.
-			shopCloseBtn.addEventListener('click', (e) => {
-				e.preventDefault();
-				e.stopImmediatePropagation();
-				close();
-			}, { once: true, capture: true });
-			shopCloseBtn.addEventListener('touchend', (e) => {
-				e.preventDefault();
-				e.stopImmediatePropagation();
-				close();
-			}, { once: true, capture: true });
-		}
 
 		return colorKey;
 	}
@@ -23760,6 +23657,7 @@ const XL_6_SHAPES = BASE_SHAPES.xl6;
 	  { name: 'multikleur', code: 'rainbow' } // speciale wildcard
 	];
 	const NON_WILDCARD_COLORS = colors.filter(c => c.name !== 'multikleur').map(c => ({ ...c }));
+	const BASE_HAND_DRAW = 3;
 	const EXTRA_HAND_BONUS = 1;
 	const LUCKY_DRAW_COPY_CHANCE = 0.25;
 	let goldenColorRotation = 0;
@@ -25126,6 +25024,7 @@ function getCollectedCoinCount(scores) {
 		if (!goldenUnlockLayer) return;
 		setGoldenUnlockModalCopy(titleText, subtextHtml);
 		populateRewardPickerModal(choices, onPick);
+		if (shopModalLayer?.classList.contains('campaign-shop')) shopModalLayer.inert = true;
 		goldenUnlockLayer.classList.add('show');
 		goldenUnlockLayer.setAttribute('aria-hidden', 'false');
 		if (goldenUnlockModal) goldenUnlockModal.focus();
@@ -25133,9 +25032,11 @@ function getCollectedCoinCount(scores) {
 
 	function grantPickedBlueprintReward({ blueprint, card }) {
 		ownedDeckBlueprints.push(blueprint);
+		const inShop = shopModalLayer?.classList.contains('campaign-shop');
+		if (inShop) updateShopDeckCount();
 		currentHand.push(card);
 		updateDeckPreview();
-		saveGameState();
+		if (!inShop) saveGameState();
 		renderCurrentHand();
 	}
 
@@ -25290,12 +25191,7 @@ function getCollectedCoinCount(scores) {
 					goldenUnlockContent.classList.add('selection-disabled');
 					// Permanent reward: add the picked golden card to your owned deck (and keep it in future saves).
 					try {
-						ownedDeckBlueprints.push(blueprint);
-						// Immediate reward: also give an instantiated copy right now.
-						currentHand.push(pickedCard);
-						updateDeckPreview();
-						saveGameState();
-						renderCurrentHand();
+						grantPickedBlueprintReward({blueprint, card:pickedCard});
 						closeGoldenUnlockModal();
 					} catch (err) {
 						console.error('Golden card selection failed:', err);
@@ -25318,6 +25214,7 @@ function getCollectedCoinCount(scores) {
 		if (!hasUpgrade('goldenCards')) return;
 		restoreGoldenUnlockModalCopy();
 		populateGoldenUnlockModal();
+		if (shopModalLayer?.classList.contains('campaign-shop')) shopModalLayer.inert = true;
 		goldenUnlockLayer.classList.add('show');
 		goldenUnlockLayer.setAttribute('aria-hidden', 'false');
 		if (goldenUnlockModal) {
@@ -25329,6 +25226,10 @@ function getCollectedCoinCount(scores) {
 		if (!goldenUnlockLayer) return;
 		goldenUnlockLayer.classList.remove('show');
 		goldenUnlockLayer.setAttribute('aria-hidden', 'true');
+		if (shopModalLayer?.classList.contains('campaign-shop')) {
+			shopModalLayer.inert = false;
+			saveGameState();
+		}
 	}
 
 	function showBlackHoleFeedback(message = '', tone = 'info', duration = 2000) {
@@ -25735,8 +25636,8 @@ function getCollectedCoinCount(scores) {
 	function createRandomShopCardWithRarity() {
 		// Random card odds tuning:
 		// - 20% kans op grotere vorm (large)
-		// - Multikleur: 5% basis, 20% met multikleur unlock, 50% met multikleur boost
-		// - Goud: 3% basis, 15% met gouden unlock
+		// - Multikleur: 7% basis, 20% met multikleur unlock, 50% met multikleur boost
+		// - Goud: 7% basis, 20% met gouden unlock
 		// - Extra large vormen komen mee in de “large” kans als de upgrade er is
 		const hasWildcardUnlock = hasUpgrade('wildcardCards');
 		const hasWildcardBoost = hasUpgrade('multicolorBoost');
@@ -26728,7 +26629,6 @@ function getCollectedCoinCount(scores) {
 	updateUndoButton();
 	bonusEchoFreePlays = 0;
 	  
-	  const BASE_HAND_DRAW = 3;
 	  const drawCount = Math.min(BASE_HAND_DRAW, drawPile.length);
 
 	  const newHand = [];
@@ -27340,7 +27240,7 @@ function getCollectedCoinCount(scores) {
 		const level2Unlocked = !!(typeof hasUpgrade === 'function' ? hasUpgrade('bonusEcho') : (UPGRADES.bonusEcho && UPGRADES.bonusEcho.purchased));
 		// Filter voor alleen unlocked en niet-gekochte upgrades
 		const availableUpgrades = Object.entries(UPGRADES).filter(([id, upgrade]) => {
-			return !upgrade.purchased && UNLOCK_PROGRESSION.isUpgradeUnlocked(id, currentLevel, currentWorld);
+			return !upgrade.purchased && isUpgradeAvailable(id);
 		});
 		// Show the player's permanent choices so the shop remains understandable later in a run.
 		const owned = Object.values(UPGRADES).filter(upgrade => upgrade.purchased);
@@ -27368,7 +27268,7 @@ function getCollectedCoinCount(scores) {
 		if (upgradesSection) upgradesSection.classList.remove('shop-section--empty');
 		
 		// Keep the first view small. The rest stay available under an explicit disclosure.
-		const priority = Number(currentWorld) === 4
+		const priority = getWorldAndSubLevel(currentLevel).world === 4
 			? ['world4KeyEcho','world4StarterKey','miniPack34','bonusEcho','world4DoorSurge']
 			: ['miniPack34','bonusEcho','luckyDraw','wildcardCards','goldenCards'];
 		const ordered = availableUpgrades.slice().sort((a,b) => {
@@ -27394,6 +27294,7 @@ function getCollectedCoinCount(scores) {
 		ordered.forEach(([upgradeId, upgrade], index) => {
 			const upgradeCard = document.createElement('div');
 			upgradeCard.classList.add('shop-upgrade-card');
+			upgradeCard.dataset.upgrade = upgradeId;
 			const effectiveCost = getEffectiveUpgradeCost(upgradeId);
 			
 			const upgradeHeader = document.createElement('div');
@@ -27414,11 +27315,14 @@ function getCollectedCoinCount(scores) {
 				buyBtn.disabled = false;
 				buyBtn.title = `Koop ${upgrade.name} (debug mode - gratis)`;
 			} else {
-				buyBtn.innerHTML = `Kopen (${effectiveCost} ${coinIcon()})`;
+				buyBtn.innerHTML = `Koop <b>${effectiveCost}</b>`;
+				buyBtn.setAttribute('aria-label', `Koop ${upgrade.name} voor ${effectiveCost} munten`);
 				buyBtn.disabled = coins < effectiveCost;
 				buyBtn.title = coins < effectiveCost ? 'Onvoldoende munten' : `Koop ${upgrade.name}`;
 			}
-			buyBtn.addEventListener('click', () => purchaseUpgrade(upgradeId));
+			buyBtn.addEventListener('click', () => {
+				if (shopModalLayer.matches('.campaign-shop.show') && !goldenUnlockLayer?.classList.contains('show') && upgradeCard.isConnected) purchaseUpgrade(upgradeId);
+			});
 			
 			upgradeActions.appendChild(buyBtn);
 			upgradeCard.append(upgradeHeader, upgradeDesc, upgradeActions);
@@ -27541,8 +27445,9 @@ function refreshShopCardButtons() {
 		const cost = Number(card.dataset.cardCost);
 		const btn = card.querySelector('.shop-card-actions button');
 		if (!btn || !Number.isFinite(cost)) return;
-		btn.disabled = coins < cost;
-		btn.title = coins < cost ? 'Onvoldoende munten' : 'Voeg deze kaart toe aan je deck';
+		const bought = card.classList.contains('is-bought');
+		btn.disabled = bought || coins < cost;
+		btn.title = bought ? 'Al gekocht' : coins < cost ? 'Onvoldoende munten' : 'Voeg deze kaart toe aan je deck';
 	});
 }
 
@@ -27694,6 +27599,7 @@ function purchaseBonusUpgrade(colorKey) {
 	}
 
 function purchaseUpgrade(upgradeId) {
+		if (!debugMode && !isUpgradeAvailable(upgradeId)) return;
 		const upgrade = UPGRADES[upgradeId];
 		if (!upgrade || upgrade.purchased) return;
 		const effectiveCost = getEffectiveUpgradeCost(upgradeId);
@@ -27722,22 +27628,65 @@ function purchaseUpgrade(upgradeId) {
 		}
 	} catch (e) {}
 	
-	if (shopModalMessage) {
+	if (shopModalMessage && !shopModalLayer.classList.contains('campaign-shop')) {
 		shopModalMessage.textContent = `${upgrade.icon} ${upgrade.name} aangekocht!`;
 	}
 	updateShopUpgradeUI();
 	updateShopBonusUI();
 	refreshShopCardButtons();
+	updateShopDeckCount();
+	// Keep the pre-purchase save until every reward in a pack has been selected.
+	if (!goldenUnlockLayer?.classList.contains('show')) saveGameState();
 	showObjectiveToast(`${upgrade.icon} ${upgrade.name} ontgrendeld!`);
 }
 
+function buildPiecePreview(matrix, code) {
+	const card = document.createElement('span');
+	card.className = 'preworld-pick-card';
+	card.setAttribute('aria-hidden', 'true');
+	card.style.setProperty('--cols', Math.max(...matrix.map(row => row.length)));
+	card.style.setProperty('--rows', matrix.length);
+	card.style.setProperty('--piece', code);
+	let index = 0;
+	matrix.forEach((row, y) => row.forEach((value, x) => {
+		if (!value) return;
+		const block = document.createElement('i');
+		if (code === 'rainbow') block.style.setProperty('--piece', NON_WILDCARD_COLORS[index++ % NON_WILDCARD_COLORS.length].code);
+		block.style.gridArea = (y + 1) + ' / ' + (x + 1);
+		card.appendChild(block);
+	}));
+	return card;
+}
+
+function updateShopDeckCount() {
+	const count = ownedDeckBlueprints.length;
+	const hands = Math.ceil(count / BASE_HAND_DRAW);
+	const reserve = getWorldAndSubLevel(currentLevel).world === 4;
+	const label = document.getElementById('shop-deck-count');
+	label.textContent = count + ' kaarten' + (reserve ? ' incl. reserve' : ' · ' + hands + ' handen');
+}
+
+function showShopPiece(wrapper, option) {
+	const golden = option.isGolden || option.color?.isGolden;
+	const extra = golden ? ' ★' : option.isBonusBoost ? ' ×2' : '';
+	wrapper.querySelector('.offer-label').textContent = getColorDisplayName(option.color) + extra;
+	wrapper.querySelector('.offer-piece').replaceChildren(buildPiecePreview(option.matrix, option.color.code));
+}
+
 function openShopModal(callback) {
-	  pendingShopCallback = callback;
 	  if (!shopModalLayer || getSpendableCoinCount() === 0) {
-		if (typeof pendingShopCallback === 'function') pendingShopCallback();
-		pendingShopCallback = null;
+		if (typeof callback === 'function') callback();
 		return;
 	  }
+	  pendingShopCallback = callback;
+	  const {world, subLevel} = getWorldAndSubLevel(currentLevel);
+	  shopModalLayer.classList.add('campaign-shop');
+	  document.getElementById('shop-modal-title').textContent = 'Winkel';
+	  document.getElementById('shop-deck-count').hidden = false;
+	  shopModalSkip.textContent = 'Naar ' + world + '.' + subLevel + ' →';
+	  const goal = getObjectiveForLevel(currentLevel);
+	  shopModalMessage.textContent = goal ? stripObjectiveSymbols(goal.description.replace(/^Level\s+\d+:\s*/i, '')) : 'Kies kaarten voor het volgende level.';
+	  updateShopDeckCount();
 	  if (shopCardOptions) {
 		shopCardOptions.innerHTML = '';
 		const largeShopUnlocked = (UNLOCK_PROGRESSION && typeof UNLOCK_PROGRESSION.isCategoryUnlocked === 'function')
@@ -27888,7 +27837,7 @@ function openShopModal(callback) {
 
 		// Add the random (mystery) card once it is unlocked.
 		const randomCardUnlocked = (UNLOCK_PROGRESSION && typeof UNLOCK_PROGRESSION.isFeatureUnlocked === 'function')
-			? UNLOCK_PROGRESSION.isFeatureUnlocked('randomShopCard', currentLevel, currentWorld)
+			? UNLOCK_PROGRESSION.isFeatureUnlocked('randomShopCard', currentLevel, world)
 			: currentLevel >= 2;
 		if (randomCardUnlocked) {
 			const randomCard = createShopCard(null, true);
@@ -27897,133 +27846,23 @@ function openShopModal(callback) {
 		}
 
 		// Defensive: ensure max 3.
-		const finalOffers = offers.slice(0, 3);
-		const coins = getSpendableCoinCount();
-		finalOffers.forEach((offer, index) => {
-		  const option = offer.option;
-		  const cost = offer.cost;
-		  const isRandom = !!offer.isRandom;
-		  const isFixed = !!offer.fixed;
-		  
-		  const wrapper = document.createElement('div');
-		  wrapper.classList.add('shop-card');
-		  wrapper.dataset.cardCost = String(cost);
-		  if (isRandom) wrapper.classList.add('shop-card-random');
-		  if (isFixed) wrapper.classList.add('shop-card-fixed');
-
-		  const header = document.createElement('div');
-		  header.classList.add('shop-card-header');
-		  
-		  // Voor random kaarten geen titel tonen om geheim te houden.
-		  // Voor niet-random: verberg de tetris-bloknaam (alleen kleur badge tonen).
-		  if (!isRandom) {
-			const colorBadge = document.createElement('span');
-			colorBadge.classList.add('card-meta');
-			const isGoldenCard = !!(option?.isGolden || option?.color?.isGolden);
-			const displayName = getColorDisplayName(option?.color);
-			colorBadge.textContent = isGoldenCard ? 'GOUD' : (displayName ? displayName.toUpperCase() : 'KAART');
-			header.append(colorBadge);
-		  }
-
-		  const price = document.createElement('div');
-		  price.classList.add('shop-card-price');
-		  if (isRandom) {
-			price.innerHTML = `✨ Random: ${cost} ${coinIcon()}`;
-		  } else {
-			price.innerHTML = `Kosten: ${cost} ${coinIcon()}`;
-		  }
-
-		  const preview = document.createElement('div');
-		  preview.classList.add('shop-card-preview');
-		  
-		  // Mystery card voor random slot
-		  if (isRandom) {
-			const mysteryContainer = document.createElement('div');
-			mysteryContainer.classList.add('mystery-card-container');
-			
-			const mysteryInner = document.createElement('div');
-			mysteryInner.classList.add('mystery-card-inner');
-			mysteryInner.dataset.cardIndex = String(index);
-			
-			const mysteryFront = document.createElement('div');
-			mysteryFront.classList.add('mystery-card-front');
-			const questionMark = document.createElement('div');
-			questionMark.classList.add('question-mark');
-			questionMark.textContent = '?';
-			mysteryFront.appendChild(questionMark);
-			
-			const mysteryBack = document.createElement('div');
-			mysteryBack.classList.add('mystery-card-back');
-			const previewCard = createCardElement(option, true, { onSelect: () => {} });
-			previewCard.classList.add('shop-preview-card');
-			previewCard.style.cursor = 'default';
-			previewCard.style.pointerEvents = 'none';
-			const { cardSize } = getCardSizing();
-			const isMobileView = window.innerWidth <= MOBILE_BREAKPOINT;
-			if (isMobileView) {
-			  previewCard.style.width = '118px';
-			  previewCard.style.minHeight = '178px';
-			} else {
-			  previewCard.style.width = `${cardSize}px`;
-			  previewCard.style.minHeight = `${cardSize}px`;
-			}
-			mysteryBack.appendChild(previewCard);
-			
-			mysteryInner.append(mysteryFront, mysteryBack);
-			mysteryContainer.appendChild(mysteryInner);
-			preview.appendChild(mysteryContainer);
-		  } else {
-			// Normale kaart preview
-			const previewCard = createCardElement(option, true, { onSelect: () => {} });
-			previewCard.classList.add('shop-preview-card');
-			previewCard.style.cursor = 'default';
-			previewCard.style.pointerEvents = 'none';
-			const { cardSize } = getCardSizing();
-			const isMobileView = window.innerWidth <= MOBILE_BREAKPOINT;
-			if (isMobileView) {
-			  previewCard.style.width = '118px';
-			  previewCard.style.minHeight = '178px';
-			} else {
-			  previewCard.style.width = `${cardSize}px`;
-			  previewCard.style.minHeight = `${cardSize}px`;
-			}
-			preview.appendChild(previewCard);
-		  }
-
-		  const actions = document.createElement('div');
-		  actions.classList.add('shop-card-actions');
-		  const buyBtn = document.createElement('button');
-		  buyBtn.textContent = 'Kopen';
-		  buyBtn.disabled = coins < cost;
-		  buyBtn.title = coins < cost ? 'Onvoldoende munten' : 'Voeg deze kaart toe aan je deck';
-		  buyBtn.addEventListener('click', event => {
-			 event.stopPropagation();
-			 handleShopPurchase(option, cost, index);
-		  });
-		  actions.appendChild(buyBtn);
-
-		  wrapper.append(header, price, preview, actions);
-		  shopCardOptions.appendChild(wrapper);
-		});
-		applyCardSizing();
+		for (const {option, cost, isRandom} of offers.slice(0, 3)) {
+			const wrapper = document.createElement('div');
+			wrapper.className = 'shop-card ' + (isRandom ? 'shop-card-random' : 'shop-card-fixed');
+			wrapper.dataset.cardCost = cost;
+			wrapper.innerHTML = '<div class="offer-label">Verrassing</div><div class="offer-piece" aria-hidden="true">?</div>' +
+				'<div class="shop-card-actions"><button type="button">Koop <b>' + cost + '</b></button></div>';
+			if (!isRandom) showShopPiece(wrapper, option);
+			const button = wrapper.querySelector('button');
+			const name = isRandom ? 'verrassingskaart' : wrapper.querySelector('.offer-label').textContent + ' ' + option.shapeName;
+			button.setAttribute('aria-label', 'Koop ' + name + ' voor ' + cost + ' munten');
+			button.addEventListener('click', () => handleShopPurchase(option, cost, wrapper));
+			shopCardOptions.appendChild(wrapper);
+		}
 		refreshShopCardButtons();
 	  }
-	  if (shopModalMessage) {
-		const coins = getSpendableCoinCount();
-		const showUpgradesInMsg = currentLevel >= 5;
-		
-		let message = '';
-		if (coins === 0) {
-			message = 'Je hebt nog geen munten verzameld deze ronde.';
-		} else if (showUpgradesInMsg) {
-			message = `Je hebt ${coins} munt${coins === 1 ? '' : 'en'} om te besteden aan kaarten of upgrades.`;
-		} else {
-			message = `Je hebt ${coins} munt${coins === 1 ? '' : 'en'} om te besteden aan kaarten.`;
-		}
-		shopModalMessage.textContent = message;
-	  }
 	  updateShopCoinDisplay();
-	  
+
 	  // Toon/verberg upgrades en bonussen op basis van level
 	  const showUpgrades = currentLevel >= 5; // Upgrades altijd zichtbaar vanaf level 5
 	  const upgradesSection = document.querySelector('.shop-upgrades-section');
@@ -28054,75 +27893,15 @@ function openShopModal(callback) {
 	  }
 	  
 	  shopModalLayer.classList.add('show');
+	  shopModalLayer.querySelector('.shop-content-grid').scrollTop = 0;
+	  (shopCardOptions.querySelector('button:enabled') || shopModalSkip).focus({preventScroll:true});
 	}
 
-	function handleShopPurchase(option, cost, cardIndex) {
-	  if (!shopModalLayer) return;
-	  const coinsAvailable = getSpendableCoinCount();
-	  if (coinsAvailable < cost) {
-		if (shopModalMessage) shopModalMessage.textContent = 'Onvoldoende munten voor deze kaart.';
-		return;
-	  }
-	  if (!spendCoins(cost)) {
-		if (shopModalMessage) shopModalMessage.textContent = 'Munten konden niet worden afgeschreven.';
-		return;
-	  }
-	  
-	  updateShopUpgradeUI();
-	  updateShopBonusUI();
-	  refreshShopCardButtons();
-	  
-	  // Check of dit een mystery/random card is
-	  if (option && option.isRandomShopCard) {
-		const mysteryInner = document.querySelector(`.mystery-card-inner[data-card-index="${cardIndex}"]`);
-		if (mysteryInner) {
-		  // Disable alle knoppen tijdens animatie
-		  const allBuyButtons = shopCardOptions.querySelectorAll('button');
-		  allBuyButtons.forEach(btn => btn.disabled = true);
-		  
-		  // Trigger flip animatie
-		  mysteryInner.classList.add('flipped');
-		  
-		  // Wacht 1.5 seconden voordat we de kaart toevoegen
-		  setTimeout(() => {
-			ownedDeckBlueprints.push({
-			  blueprintId: option.blueprintId,
-			  shapeName: option.shapeName,
-			  matrix: cloneShape(option.matrix),
-			  category: option.category,
-			  color: cloneColor(option.color),
-			  isGolden: !!(option.isGolden || option.color?.isGolden),
-			  isBonusBoost: !!option.isBonusBoost
-			});
-			
-			// Shop blijft open - markeer mystery kaart als gekocht
-			if (shopModalMessage) shopModalMessage.textContent = 'Mystery kaart gekocht! Koop meer of klik "Sla over".';
-			const shopCards = shopCardOptions.querySelectorAll('.shop-card');
-			if (shopCards[cardIndex]) {
-			  shopCards[cardIndex].style.opacity = '0.5';
-			  shopCards[cardIndex].style.pointerEvents = 'none';
-			  const btn = shopCards[cardIndex].querySelector('button');
-			  if (btn) {
-				btn.disabled = true;
-				btn.textContent = 'Gekocht!';
-			  }
-			}
-			
-			// Re-enable andere buttons
-			const allBuyButtons = shopCardOptions.querySelectorAll('button');
-			allBuyButtons.forEach(btn => {
-			  if (!btn.closest('.shop-card').style.pointerEvents) {
-				btn.disabled = false;
-			  }
-			});
-			
-			refreshShopCardButtons();
-		  }, 1500);
-		  return;
-		}
-	  }
-	  
-	  // Normale kaart aankoop
+	function handleShopPurchase(option, cost, wrapper) {
+	  if (goldenUnlockLayer?.classList.contains('show') || !shopModalLayer.matches('.campaign-shop.show') || wrapper.parentElement !== shopCardOptions ||
+		  wrapper.classList.contains('is-bought') || !spendCoins(cost)) return;
+
+	  // Commit before revealing. Continuing immediately must include this card in the shuffle.
 	  ownedDeckBlueprints.push({
 		blueprintId: option.blueprintId,
 		shapeName: option.shapeName,
@@ -28132,45 +27911,29 @@ function openShopModal(callback) {
 		isGolden: !!(option.isGolden || option.color?.isGolden),
 		isBonusBoost: !!option.isBonusBoost
 	  });
-	  
-	  // Shop blijft open - verwijder de gekochte kaart en toon bericht
-	  if (shopModalMessage) shopModalMessage.textContent = 'Kaart gekocht! Koop meer of klik "Sla over" om te sluiten.';
-	  
-	  // Verwijder de gekochte kaart visueel
-	  const shopCards = shopCardOptions.querySelectorAll('.shop-card');
-	  if (shopCards[cardIndex]) {
-		shopCards[cardIndex].style.opacity = '0.5';
-		shopCards[cardIndex].style.pointerEvents = 'none';
-		const btn = shopCards[cardIndex].querySelector('button');
-		if (btn) {
-		  btn.disabled = true;
-		  btn.textContent = 'Gekocht!';
-		}
-	  }
-	  
-	  // Update buttons maar sluit shop NIET
-	  updateShopUpgradeUI();
-	  updateShopBonusUI();
+	  wrapper.classList.add('is-bought');
+	  if (option.isRandomShopCard) showShopPiece(wrapper, option);
+	  const button = wrapper.querySelector('button');
+	  button.textContent = '✓ Gekocht';
+	  button.setAttribute('aria-label', option.shapeName + ' gekocht');
+	  updateShopDeckCount();
+	  updateShopCoinDisplay();
+	  if (currentLevel >= 5) updateShopUpgradeUI();
 	  refreshShopCardButtons();
+	  saveGameState();
 	}
 
 	function skipShop() {
-	  
-	  // Herstel normale shop layout
-	  const shopModalTitle = document.getElementById('shop-modal-title');
-	  const shopCardOptions = document.getElementById('shop-card-options');
-	  const upgradesSection = document.querySelector('.shop-upgrades-section');
-	  
-	  if (shopModalTitle) shopModalTitle.textContent = 'Kaarten & Upgrades';
-	  if (shopCardOptions) {
-		const cardsSection = shopCardOptions.closest('.shop-cards-section');
-		if (cardsSection) cardsSection.style.display = '';
-	  }
-	  if (upgradesSection) upgradesSection.style.display = '';
-	  
-	  if (shopModalLayer) shopModalLayer.classList.remove('show');
-	  if (typeof pendingShopCallback === 'function') pendingShopCallback();
+	  if (!shopModalLayer?.classList.contains('show') || goldenUnlockLayer?.classList.contains('show')) return;
+	  const next = pendingShopCallback;
 	  pendingShopCallback = null;
+	  shopModalLayer.classList.remove('show','campaign-shop');
+	  delete shopModalLayer.dataset.mode;
+	  document.getElementById('shop-deck-count').hidden = true;
+	  document.getElementById('shop-modal-title').textContent = 'Kaarten & Upgrades';
+	  shopModalSkip.textContent = 'Naar volgend level';
+	  shopModalLayer.inert = false;
+	  if (typeof next === 'function') next();
 	}
 
 function resetWorldLayoutStyles() {
@@ -30204,7 +29967,7 @@ function resetWorldLayoutStyles() {
 			document.getElementById('preworld-stage').textContent = 'Wereld ' + options.world + ' · Voorbereiding';
 			const goal = getObjectiveForLevel(options.level);
 			const guidance = {
-				'level-1-yellow-6': 'Kies gele kaarten voor de korte kolom links.',
+				'level-1-yellow-6': 'Vul de korte kolom links. Verzamel ook gele bonusblokjes in andere kleuren.',
 				'level-1-blue-8': 'Raak een omlijnd vakje onderaan met een blauwe kaart.',
 				'level-1-green-8': 'Bouw vanaf het startvak naar een donkergroen eindvak.',
 				'level-1-purple-6': 'Verbind twee omlijnde vakjes met paarse kaarten.'
@@ -30229,20 +29992,7 @@ function resetWorldLayoutStyles() {
 			const choices = [];
 			entries.forEach((entry, index) => {
 				const color = cloneColor(palette[index % palette.length] || palette[0] || { name: 'grijs', code: '#a0a0a0' });
-				const card = document.createElement('span');
-				card.className = 'preworld-pick-card';
-				card.setAttribute('aria-hidden', 'true');
-				const cols = Math.max(...entry.matrix.map(row => row.length));
-				const rows = entry.matrix.length;
-				card.style.setProperty('--cols', cols);
-				card.style.setProperty('--rows', rows);
-				card.style.setProperty('--piece', color.code);
-				entry.matrix.forEach((row, y) => row.forEach((value, x) => {
-					if (!value) return;
-					const block = document.createElement('i');
-					block.style.gridArea = (y + 1) + ' / ' + (x + 1);
-					card.appendChild(block);
-				}));
+				const card = buildPiecePreview(entry.matrix, color.code);
 				const cost = countShapeBlocks(entry.matrix);
 				const item = document.createElement('button');
 				item.type = 'button';

@@ -76,7 +76,8 @@ const {chromium} = require('playwright');
     const checks = await page.evaluate(() => {
       const checks = {};
       const back = () => { undoInlineAllowUndoAt = 0; undo(); };
-      startLevel(1);
+      // Use a fixed board containing a coin in purple. Some valid random boards have none.
+      startLevel(1,{openingSeed:123});
       const zone = document.getElementById('purple-zone');
       const color = colors.find(c => c.name === 'paars');
       const testCard = (extras) => {
@@ -106,6 +107,7 @@ const {chromium} = require('playwright');
       const gold = zone.querySelector('.gold-cell:not(.void-cell)');
       const balance = getSpendableCoinCount(), collected = coinsCollectedThisLevel;
       const previous = getCoinStateSnapshot();
+      if (!gold) throw Error('Expected purple test coin on board 123');
       const goldPlacement = placeShape(zone,+gold.dataset.x,+gold.dataset.y,[[1]],color);
       selectedCardId = currentHand[0].id;
       finalizeCardPlacement(goldPlacement,previous);
