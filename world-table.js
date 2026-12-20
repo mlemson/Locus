@@ -32,6 +32,7 @@
     for (const [node, marker] of homes) if (marker.parentNode) marker.after(node);
     for (const {zone} of frames.values()) {
       zone.style.removeProperty('--cell-size'); zone.style.removeProperty('--board-grid-gap');
+      zone.style.removeProperty('--table-cell-size');
     }
     document.body.classList.remove('table-ui', 'table-phone', 'table-landscape', 'table-tablet', 'table-placement-touch');
     app.hidden = true;
@@ -267,6 +268,41 @@
       }
     });
   }
+  // A phone shows just one zone. Fit its own geometry, independently of
+  // the other tabs. Card previews top out at 22px; keep that touch target
+  // even when a large map needs panning. The Citadel retains its 27px floor.
+  function phoneCellSize(key, zone, viewport, world, boardPadding) {
+    const width = viewport.clientWidth - 28;
+    const height = viewport.clientHeight - (key === 'green' ? 52 : boardPadding);
+    const min = world === 4 ? 27 : 22;
+    const size = fit => Math.max(min, Math.min(36, Math.floor(fit)));
+    if (key === 'red') {
+      // The four root maps form two tracks in each direction, with a 14px gutter.
+      const cols = [0,0], rows = [];
+      const grids = [...zone.querySelectorAll(':scope > [data-subgrid]')]
+        .filter(g => !g.hidden && g.style.display !== 'none' && g.dataset.cols && g.dataset.rows);
+      grids.forEach((g,i) => {
+        const row = Math.floor(i / 2);
+        cols[i%2] = Math.max(cols[i%2], Number(g.dataset.cols));
+        rows[row] = Math.max(rows[row] || 0, Number(g.dataset.rows));
+      });
+      if (!rows.length) return min;
+      return size(Math.min((width-14)/(cols[0]+cols[1]),
+        (height-14*(rows.length-1))/rows.reduce((sum,n) => sum+n,0)));
+    }
+    const grid = zone.querySelector('.grid');
+    if (!grid) return min;
+    if (key === 'green') {
+      // Empty scaffolding around the branches does not need to fit on screen.
+      const m = getZoneMetrics(zone);
+      const fit = size(Math.min(width/(m.cols || 1), height/(m.rows || 1)));
+      return world === 1 ? fit : Math.max(27, fit);
+    }
+    const cols = Number(grid.dataset.cols) || 10, rows = Number(grid.dataset.rows) || 10;
+    // Each regular track has a 2px gap except after the final cell. Blue
+    // starts at the bottom of a long path, so only its width constrains it.
+    return size(Math.min((width+2)/cols, key === 'blue' ? Infinity : (height+2)/rows) - 2);
+  }
   function anchorGreenStart(zone) {
     if (!zone) return;
     const grid = zone.querySelector('#green-grid, .grid');
@@ -281,11 +317,12 @@
     let centerX = (grid.offsetLeft || 0) + start.offsetLeft + start.offsetWidth / 2;
     let centerY = (grid.offsetTop || 0) + start.offsetTop + start.offsetHeight / 2;
     // A compact tree can be off-centre in its large, invisible scaffold.
-    if (typeof currentLevel !== 'undefined' && currentLevel <= 10) {
+    if (phone || (typeof currentLevel !== 'undefined' && currentLevel <= 10)) {
       const m = getZoneMetrics(zone);
       const size = start.offsetWidth;
-      if (m.cols * size <= zone.clientWidth - 12) centerX = grid.offsetLeft + (m.minX + m.maxX + 1) * size / 2;
-      if (m.rows * size <= zone.clientHeight - 12) centerY = grid.offsetTop + (m.minY + m.maxY + 1) * size / 2;
+      const margin = phone ? 0 : 12;
+      if (m.cols * size <= zone.clientWidth - margin) centerX = grid.offsetLeft + (m.minX + m.maxX + 1) * size / 2;
+      if (m.rows * size <= zone.clientHeight - margin) centerY = grid.offsetTop + (m.minY + m.maxY + 1) * size / 2;
     }
     if (document.body.dataset.w4Level === '4.1' && phone) {
       const key = grid.querySelector('.cell.key-cell');
@@ -326,7 +363,7 @@
     const centers = anchorCells.map(c => c.offsetLeft + c.offsetWidth / 2);
     const minC = Math.min(...centers);
     const maxC = Math.max(...centers);
-    const desiredLeft = ((minC + maxC) / 2) - (zone.clientWidth / 2);
+    const desiredLeft = (phone ? grid.offsetLeft : 0) + ((minC + maxC) / 2) - (zone.clientWidth / 2);
     zone.scrollLeft = Math.max(0, Math.min(maxLeft, desiredLeft));
   }
   function citadelLayout(keys, subLevel) {
@@ -412,8 +449,7 @@
       $('board').style.removeProperty('--citadel-areas');
       $('board').style.removeProperty('--citadel-columns');
     }
-    // Resolve visibility first: all zones share the size that fits purple, even
-    // when another color is focused on a phone and purple itself has no box.
+    // Resolve tab visibility before measuring the available play area.
     for (const [key, {zone, frame, tab}] of frames) {
       // On iPad/tablet, a selected piece should own the gesture. This prevents
       // Safari's native pan recognizer from cancelling an intended placement.
@@ -437,16 +473,9 @@
     const viewport = reference.zone.clientWidth ? reference.zone : frames.get(focused).zone;
     const cols = Number(referenceGrid?.dataset.cols) || 10;
     const rows = Number(referenceGrid?.dataset.rows) || 10;
-    // A phone should not get larger cells merely because the current world's purple
-    // board happens to be smaller. Worlds 2/3 naturally use ~13–14 cells as their
-    // reference; use the same minimum density everywhere. This removes the World 1
-    // jump from ~28px to ~22px on a 390px-wide phone and makes orientation changes stable.
-    const mobileReference = 14;
-    const fitCols = phone ? Math.max(cols, mobileReference) : cols;
-    const fitRows = phone ? Math.max(rows, mobileReference) : rows;
-    const minimum = citadel ? (phone ? 27 : 25) : 14;
-    let cell = Math.floor(Math.max(minimum, Math.min(phone ? 44 : 34,
-      (viewport.clientWidth - 28) / fitCols - 2, (viewport.clientHeight - 50) / fitRows - 2)));
+    const minimum = citadel ? 25 : 14;
+    let cell = Math.floor(Math.max(minimum, Math.min(34,
+      (viewport.clientWidth - 28) / cols - 2, (viewport.clientHeight - 50) / rows - 2)));
     // In the introductory world, fit the visible rectangular grids together
     // when possible. Keep a readable minimum and retain pan for larger maps.
     if (worldInfo?.world === 1 && !phone) {
@@ -471,16 +500,23 @@
         cell = Math.min(cell, Math.max(minimum, fit));
       }
     }
-    setStyleIfChanged(document.body.style, '--table-cell-size', `${cell}px`);
+    const sizes = new Map();
+    const boardPadding = phone ? parseFloat(getComputedStyle(app).getPropertyValue('--board-inset')) + 12 : 0;
+    for (const [key, {zone}] of frames) {
+      sizes.set(key, phone ? phoneCellSize(key, zone, viewport, worldInfo?.world, boardPadding) : cell);
+    }
+    setStyleIfChanged(document.body.style, '--table-cell-size', sizes.get(focused) + 'px');
     const menuButton = $('menu-toggle').getBoundingClientRect();
     $('controls').style.setProperty('--table-menu-top', `${menuButton.bottom + 8}px`);
     $('controls').style.setProperty('--table-menu-right', `${Math.max(8, innerWidth - menuButton.right)}px`);
     for (const [key, item] of frames) {
       const {zone} = item;
-      setStyleIfChanged(zone.style, '--cell-size', `${Math.floor(cell)}px`);
+      const cell = sizes.get(key);
+      const cellSize = cell + 'px';
+      setStyleIfChanged(zone.style, '--cell-size', cellSize);
+      setStyleIfChanged(zone.style, '--table-cell-size', cellSize);
       setStyleIfChanged(zone.style, '--board-grid-gap', '2px');
       const generation = zone.querySelector('.cell');
-      const cellSize = `${Math.floor(cell)}px`;
       // A score, card, or focus change does not alter the grid. Resize its
       // thousands of cells only for a new board or an actual size change.
       if (generation && (item.needsSizing || item.sizedGeneration !== generation || item.sizedCellSize !== cellSize || generation.style.width !== cellSize)) {
@@ -506,15 +542,22 @@
         item.sizedCellSize = cellSize;
         item.needsSizing = false;
       }
-      // Anchor a newly generated map once. Never recenter a user's already explored map.
+      // Re-anchor on a new map or phone geometry, never just for a tab or score change.
+      const geometry = [zone.clientWidth, zone.clientHeight, cellSize].join('/');
       if (generation && zone.clientWidth && (item.generation !== generation ||
+          (phone && item.anchorGeometry !== geometry) ||
           (key === 'green' && worldInfo?.world === 1 && item.anchorSize !== cellSize))) {
+        item.anchorGeometry = geometry;
         item.anchorSize = cellSize;
         item.generation = generation;
         if (key === 'green') {
           anchorGreenStart(zone);
         } else if (key === 'blue') {
           anchorBlueStart(zone);
+        } else if (phone && key === 'yellow' && worldInfo?.world === 1) {
+          // The introductory staircase starts in the lower left.
+          zone.scrollTop = zone.scrollHeight;
+          zone.scrollLeft = 0;
         }
       }
       updateEdges(key);

@@ -101,10 +101,20 @@ async function open(width, height, touch) {
     }
     const cellWidths=[];
     for (const color of ['purple','yellow','red','green','blue']) {
-      await page.evaluate(color=>LocusTable.focus(document.getElementById(`${color}-zone`)),color);
-      cellWidths.push(await page.locator(`#${color}-zone .cell:not(.void-cell)`).first().evaluate(c=>c.getBoundingClientRect().width));
+      const [cell,drag]=await page.evaluate(color=>{
+        const zone=document.getElementById(color+'-zone');
+        LocusTable.focus(zone);
+        const block=makeDraggable([[1,1],[1,0]],{name:zone.dataset.color,code:'#94d5a1'});
+        document.body.append(block);
+        const drag=block.firstElementChild.getBoundingClientRect().width;
+        block.remove();
+        return [zone.querySelector('.cell:not(.void-cell)').getBoundingClientRect().width,drag];
+      },color);
+      assert.ok(Math.abs(drag-cell)<.1, 'drag matches '+color+' at '+width+'px: '+drag+'/'+cell);
+      cellWidths.push(cell);
     }
-    assert.ok(cellWidths.every(w=>Math.abs(w-cellWidths[0])<.1),`shared cell size ${width}: ${cellWidths}`);
+    if (layout.frameCount===1) assert.ok(cellWidths.every(w=>w>=22),'phone cells: '+cellWidths);
+    else assert.ok(cellWidths.every(w=>Math.abs(w-cellWidths[0])<.1),'shared table size: '+cellWidths);
     const markers=await page.evaluate(()=>{
       const zone=document.getElementById('green-zone');
       const bold=getComputedStyle(zone.querySelector('.bold-cell'));
@@ -115,13 +125,6 @@ async function open(width, height, touch) {
     assert.equal(markers.borderWidth,'2px');
     assert.notEqual(markers.border,'rgba(0, 0, 0, 0)');
     assert.notEqual(markers.end,markers.normal,'green endpoints retain their dark fill');
-    const dragWidth=await page.evaluate(()=>{
-      const block=makeDraggable([[1,1],[1,0]],{name:'groen',code:'#94d5a1'});
-      document.body.append(block);
-      const width=block.firstElementChild.getBoundingClientRect().width;
-      block.remove();return width;
-    });
-    assert.ok(Math.abs(dragWidth-cellWidths[0])<.1,`drag cells match board ${width}: ${dragWidth}/${cellWidths[0]}`);
     await page.evaluate(()=>LocusTable.focus(document.getElementById('purple-zone')));
     const symbolLayout=await page.evaluate(()=>{
       const zone=document.getElementById('purple-zone');

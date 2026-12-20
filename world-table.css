@@ -51,7 +51,7 @@ body.table-ui #table-app#table-app .table-zone-frame > .zone { position:absolute
 /* Descendants must allow the same native gesture as their scroll container. */
 body.table-ui #table-app#table-app .table-zone-frame :is(.grid,.cell,.root-cell) { touch-action:pan-x pan-y !important; }
 @media (pointer:coarse) {
-  /* Edge arrows remain cues; swipes pass through them to the actual map. */
+  /* On tablets swipes pass through the cues. Phones also support tapping an arrow. */
   body.table-ui #table-app#table-app .table-edge { pointer-events:none; width:28px; height:28px; font-size:24px; opacity:.65; }
   body.table-ui #table-app#table-app :is(.table-edge-left,.table-edge-right) { top:calc(50% - 14px); }
   body.table-ui #table-app#table-app :is(.table-edge-top,.table-edge-bottom) { left:calc(50% - 14px); }
@@ -74,6 +74,20 @@ body.table-ui #table-app#table-app .table-zone-label { position:absolute; top:9p
 body.table-ui #table-app#table-app .zone-info-btn { position:sticky !important; float:right; top:0 !important; right:0 !important; margin:-29px -8px 0 0 !important; width:28px !important; height:28px !important; min-width:28px !important; min-height:28px !important; z-index:14 !important; font-size:12px !important; }
 body.table-ui #table-app#table-app .zone-info-popover { z-index:50 !important; max-width:min(280px,100%) !important; }
 body.table-ui #table-app#table-app .table-edge { position:absolute; display:flex; justify-content:center; align-items:center; z-index:20; width:44px; height:44px; padding:0; margin:0; border:0; border-radius:50%; background:#102c4278; color:#fff; font-size:32px; box-shadow:0 2px 12px #18304b1a; cursor:pointer; }
+body.table-ui.table-phone #table-app#table-app .table-edge {
+  pointer-events:auto; touch-action:manipulation; opacity:1;
+  background:radial-gradient(circle,#112e49cf 0 49%,transparent 52%); box-shadow:none;
+  font-size:0;
+}
+body.table-ui.table-phone #table-app#table-app .table-edge::before {
+  content:""; width:8px; height:8px; border:solid currentColor; border-width:0 3px 3px 0;
+  transform:rotate(var(--arrow-angle)) translate(-1px,-1px);
+}
+body.table-phone .table-edge-top { --arrow-angle:-135deg; }
+body.table-phone .table-edge-bottom { --arrow-angle:45deg; }
+body.table-phone .table-edge-left { --arrow-angle:135deg; }
+body.table-phone .table-edge-right { --arrow-angle:-45deg; }
+body.table-ui.table-phone:is(.dragging,.is-pointer-dragging) #table-app#table-app .table-edge { pointer-events:none; opacity:.4; }
 body.table-ui #table-app#table-app .table-edge-left { left:0; top:calc(50% - 22px); }
 body.table-ui #table-app#table-app .table-edge-right { right:0; top:calc(50% - 22px); }
 body.table-ui #table-app#table-app .table-edge-top { top:0; left:calc(50% - 22px); }
@@ -180,6 +194,17 @@ body.table-ui.table-phone #table-app#table-app .table-zone-frame { grid-area:foc
    invisibly/on top of the selected tab and steal touch/scroll events. */
 body.table-ui.table-phone #table-app#table-app .table-zone-frame[hidden] { display:none !important; }
 body.table-ui.table-phone #table-app#table-app .table-zone-frame > .zone { width:100% !important; min-width:0 !important; padding-top:36px !important; }
+/* Leave room for the info button, except on wide screens where it sits beside the grid. */
+body.table-ui.table-phone #table-app { --board-inset:52px; }
+@media (min-width:650px) and (max-height:390px), (min-width:780px) and (max-height:430px) {
+  body.table-ui.table-landscape #table-app { --board-inset:6px; }
+}
+@media (max-width:779px) and (max-height:390px) {
+  body.table-ui.table-landscape #table-app#table-app .table-zone-label { display:none; }
+}
+body.table-ui.table-phone #table-app#table-app .table-zone-frame:is([data-zone=red],[data-zone=yellow],[data-zone=purple]) > .zone {
+  padding-block:var(--board-inset) 12px !important;
+}
 body.table-ui.table-phone #table-app#table-app .zone-info-btn { min-width:44px !important; min-height:44px !important; width:44px !important; height:44px !important; }
 body.table-ui.table-phone #table-app#table-app #card-choice-zone { padding:8px !important; border-radius:14px !important; }
 body.table-ui.table-phone #table-app#table-app #card-choice-zone h2 { display:none !important; }
@@ -209,10 +234,12 @@ body.table-ui.table-phone #table-app#table-app.table-scores-open #scoreboard .sc
 body.table-ui.table-phone #table-app#table-app.table-scores-open .table-score-details { z-index:31; }
 body.table-ui.table-landscape #table-app#table-app { grid-template-columns:minmax(0,1fr) 250px; grid-template-rows:52px minmax(0,1fr) 58px; grid-template-areas:'header header' 'world hand' 'world status'; }
 body.table-ui.table-landscape #table-app#table-app #table-brand { display:flex; }
-body.table-ui.table-landscape #table-app#table-app #table-header { gap:16px; }
+body.table-ui.table-landscape #table-app#table-app #table-header { grid-template-columns:auto minmax(0,1fr) auto; gap:12px; align-items:center; }
 body.table-ui.table-landscape #table-app#table-app #table-status { grid-template-columns:60px minmax(0,1fr) 86px; }
 body.table-ui.table-landscape #table-app#table-app #card-action-buttons { grid-template-columns:repeat(4,minmax(44px,1fr)) !important; }
-body.table-ui.table-landscape #table-app#table-app #new-cards-btn { grid-column:1 / -1 !important; }
+body.table-ui.table-landscape #table-app#table-app #new-cards-btn { grid-column:1 / -1 !important; flex-direction:row; gap:6px; }
+body.table-ui.table-landscape #table-app#table-app #new-cards-btn::before,
+body.table-ui.table-landscape #table-app#table-app #new-cards-btn::after { position:static !important; transform:none !important; margin:0 !important; }
 @media (max-height:700px) and (orientation:portrait) {
   body.table-ui.table-phone #table-app#table-app { gap:4px; }
   body.table-ui.table-phone #table-app#table-app #card-options .card-option { height:64px !important; }

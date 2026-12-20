@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "test": "node tests/world-table.cjs && node tests/citadel-touch.cjs && node tests/campaign.cjs && node tests/shop.cjs && node tests/last-chance.cjs",
+    "test": "node tests/world-table.cjs && node tests/citadel-touch.cjs && node tests/campaign.cjs && node tests/shop.cjs && node tests/last-chance.cjs && node tests/mobile-grid.cjs",
     "balance": "node tests/balance.cjs",
     "singles": "node tests/yellow.cjs --singles",
     "chance": "node tests/yellow.cjs --chance",
