@@ -12121,11 +12121,11 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 
 	</style>
 	<link rel="stylesheet" href="responsive.css?v=20260914-final1">
-	<link rel="stylesheet" href="world-table.css?v=20261219-3">
-	<link rel="stylesheet" href="world4-citadel.css?v=20261219-3">
-	<script src="world-table.js?v=20261219-3"></script>
-	<script src="world4-citadel.js?v=20261219-3"></script>
-	<script src="world4-polish.js?v=20261219-3"></script>
+	<link rel="stylesheet" href="world-table.css?v=20261219-4">
+	<link rel="stylesheet" href="world4-citadel.css?v=20261219-4">
+	<script src="world-table.js?v=20261219-4"></script>
+	<script src="world4-citadel.js?v=20261219-4"></script>
+	<script src="world4-polish.js?v=20261219-4"></script>
 	<script>
     // Simple menu toggle: toggles .open on #controls and .active on #menu-toggle
     document.addEventListener('DOMContentLoaded', function() {
@@ -12582,7 +12582,7 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 							<ul>
 								<li>Activeer gouden cellen om munten te verzamelen.</li>
 								<li>Besteed munten aan kaarten, upgrades en extra mogelijkheden.</li>
-								<li>Gouden kaarten kunnen na ontgrendeling op iedere zone worden geplaatst.</li>
+								<li>Een gouden kaart mag je extra spelen in de bijpassende kleur. Een multikleurkaart past in elke kleur.</li>
 							</ul>
 						</section>
 						<section class="rules-section" data-rule-icon="✦">
@@ -12602,8 +12602,8 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 							</ul>
 						</section>
 						<section class="rules-section rules-tip" data-rule-icon="!">
-							<h3>Tip</h3>
-							<p>De vijf zones hebben ieder hun eigen logica. Bekijk het info-icoon op een zone voor de precieze scoringsregel van dat level.</p>
+							<h3>Laatste kans</h3>
+							<p>Doel nog niet gehaald en geen speelbare kaart of bonusbeurt meer? Kies <strong>Einde ronde</strong>. Heb je minstens 3 munten, dan kun je één keer per level een ongebruikte kaart terughalen die nog past. Je betaalt bij plaatsing. Met <strong>Wisselen</strong> kies je gratis een andere kaart.</p>
 						</section>
 					</div>
 				</div>
@@ -12619,6 +12619,19 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 				</div>
 			</div>
 		</div>
+
+		<dialog id="last-chance" aria-labelledby="last-chance-title" aria-describedby="last-chance-explanation">
+			<header><span>Laatste hand</span><strong id="last-chance-balance"></strong></header>
+			<h2 id="last-chance-title">Laatste kans</h2>
+			<p id="last-chance-goal"></p>
+			<p id="last-chance-explanation">Kies één ongebruikte kaart. Je betaalt <b>3 munten</b> zodra je de kaart plaatst.</p>
+			<div id="last-chance-options"></div>
+			<p id="last-chance-hint"></p>
+			<footer>
+				<button type="button" data-finish>Ronde opgeven</button>
+				<button type="button" data-back>Terug naar bord</button>
+			</footer>
+		</dialog>
 
 		<div id="confirm-complete-layer" class="modal-overlay">
 			<div id="confirm-complete-modal" class="game-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-complete-title">
@@ -14940,7 +14953,7 @@ let shopLevel2Used = false;
 	*/
 	let draggedBlock = null;
 	// Version marker to help verify deployed updates on GitHub Pages
-	window.__locusVersion = window.__locusVersion || '20261219-3';
+	window.__locusVersion = window.__locusVersion || '20261219-4';
 	console.debug && console.debug('Locus version:', window.__locusVersion);
 	let GRID_VERSION = 0;
 	function bumpGridVersion() {
@@ -21198,6 +21211,7 @@ let shopLevel2Used = false;
 		updateUndoButton();
 		return;
 	}
+	if (lastChanceCard) clearLastChancePreview();
 	const lastPlacement = cardPlacementHistory.length ? cardPlacementHistory[cardPlacementHistory.length - 1] : null;
 	const lastToggle = historyStack.length ? historyStack[historyStack.length - 1] : null;
 	const placementSeq = lastPlacement?.sequence ?? -Infinity;
@@ -21301,7 +21315,11 @@ let shopLevel2Used = false;
 	  if (restoredCard) {
 		if (placement.echoBefore) restoredCard.bonusEchoReplaysAvailable = placement.echoBefore.replays;
 		const insertIndex = Math.max(0, Math.min(handIndex, currentHand.length));
-		currentHand.splice(insertIndex, 0, restoredCard);
+		if (placement.lastChance) lastChanceUsed = false;
+		if (placement.fromDiscard) {
+			restoredCard.unplayedDiscard = true;
+			discardPile.splice(Math.max(0, discardIdx), 0, restoredCard);
+		} else currentHand.splice(insertIndex, 0, restoredCard);
 	  }
 	  cardsPlayedThisTurn = Math.max(0, cardsPlayedThisTurn - 1);
 	  selectedCardId = null;
@@ -23407,6 +23425,15 @@ function optionalCellsTouchActive(zone, pendingCells) {
 	  const pendingCells = collectPlacementCells(zone, baseX, baseY, effectiveShape);
 	  if (!pendingCells || pendingCells.length <= 0 || !passesPlacementRules(zone, pendingCells)) {
 		return null;
+	  }
+	  // Charge after validation and before any coins are collected on this move.
+	  // The existing undo snapshot includes the price and the placement rewards.
+	  if (lastChanceCard && selectedCardId === lastChanceCard.id && !activeBonusPlacement) {
+		if (!canOfferLastChance() || !spendCoins(LAST_CHANCE_COST)) {
+			clearLastChancePreview();
+			showObjectiveToast('Laatste kans is niet meer beschikbaar.');
+			return null;
+		}
 	  }
 	  // A plain green card cannot change any score until its final cell is active.
 	  // Keep the per-cell path for keys, bonuses, endpoints, ruins, and every
@@ -25876,6 +25903,7 @@ function getCollectedCoinCount(scores) {
 	function computeCardLockOptions() {
 		// Turn rule: max 1 normal card per turn; golden is always allowed.
 		const replayReadyIds = getBonusEchoReplayReadyCardIds();
+		if (lastChanceCard) replayReadyIds.push(String(lastChanceCard.id));
 		const allowNormalByTurnRule = !nonGoldenCardPlayedThisTurn;
 		return {
 			allowGolden: allowGoldenCardsInHand(),
@@ -26368,6 +26396,8 @@ function getCollectedCoinCount(scores) {
 			handToRender = handToRender.filter(card => isWorld4CardAllowed(card));
 		}
 	  } catch (_) {}
+	  if (lastChanceCard) handToRender = [lastChanceCard];
+	  container.classList.toggle('last-chance-hand', !!lastChanceCard);
 	  handToRender.forEach((cardData, idx) => {
 		if (typeof debugMode !== 'undefined' && debugMode) {
 			console.log(`  Card ${idx}:`, cardData.shapeName, cardData.color?.name);
@@ -26411,6 +26441,7 @@ function getCollectedCoinCount(scores) {
 	function finalizeBonusPlacement(placementResult, coinSnapshotBefore, bonusContext) {
 	  if (!bonusContext || !placementResult) return;
 	  const { colorKey } = bonusContext;
+	  if (lastChanceCard) clearLastChancePreview();
 	  
 	  // Handle purchased placement - clear de preview state
 	  if (colorKey === 'purchased') {
@@ -26468,6 +26499,13 @@ function getCollectedCoinCount(scores) {
 
 	function updateDrawButtonState() {
 	  if (!newCardsButton) return;
+	  if (lastChanceCard) {
+		newCardsButton.classList.remove('complete-round','ready-for-next-turn');
+		newCardsButton.disabled = false;
+		newCardsButton.setAttribute('data-label','Wisselen');
+		newCardsButton.setAttribute('aria-label','Andere kaart kiezen of stoppen');
+		return;
+	  }
 	  const hasBonusEchoExtraTurnReady = (bonusEchoExtraTurns > 0) && Array.isArray(discardPile) && discardPile.length > 0 && currentHand.length === 0;
 	  if (drawPile.length === 0 && currentHand.length === 0 && hasBonusEchoExtraTurnReady) {
 		newCardsButton.classList.remove('complete-round');
@@ -26643,6 +26681,12 @@ function getCollectedCoinCount(scores) {
 
 	function consumeCard(cardId) {
 	  if (!cardId) return null;
+	  if (lastChanceCard?.id === cardId && discardPile.includes(lastChanceCard)) {
+		// This card is already on the discard pile. There must still be a single copy after play.
+		lastChanceCard.unplayedDiscard = false;
+		selectedCardId = null;
+		return { playedCard:lastChanceCard, fromDiscard:true };
+	  }
 	  const idx = currentHand.findIndex(card => card.id === cardId);
 	  if (idx === -1) return null;
 	  const [played] = currentHand.splice(idx, 1);
@@ -26754,6 +26798,7 @@ function getCollectedCoinCount(scores) {
 	  // Filter kopie-kaarten uit voordat ze naar discard gaan
 	  currentHand.forEach(card => {
 		if (!card.isDeckCopy && !card.isLuckyCopy && !card.isBonusEchoReplayCopy) {
+			card.unplayedDiscard = true;
 			discardPile.push(card);
 		}
 	  });
@@ -26775,7 +26820,12 @@ function getCollectedCoinCount(scores) {
 	  const consumed = consumeCard(selectedCardId);
 	  if (!consumed) return;
 	cardsPlayedThisTurn += 1;
-	const { playedCard, handIndex } = consumed;
+	const { playedCard, handIndex, fromDiscard } = consumed;
+	const lastChance = lastChanceCard === playedCard;
+	if (lastChance) {
+		lastChanceUsed = true;
+		lastChanceCard = null;
+	}
 	if (!playedCard?.isBonusEcho) {
 		bonusEchoStreak = 0;
 		lastCardWasBonusEcho = false;
@@ -26868,7 +26918,7 @@ function getCollectedCoinCount(scores) {
 		try { updateScore(); } catch (_) {}
 	}
 	cardPlacementHistory.push({
-		cardRef: playedCard,
+		cardRef: playedCard, lastChance, fromDiscard,
 		echoBefore, grantedReplayId, addedBoost,
 		cardState: cardSnapshot,
 		handIndex,
@@ -27034,6 +27084,89 @@ function getCollectedCoinCount(scores) {
 		return isCardAllowedByTurnRules(card) && cardHasPlayablePlacement(card);
 	}
 
+	// Last Chance is a temporary view of an unused card. Choosing, changing or
+	// dismissing a card never mutates the piles, the wallet or the turn limit.
+	const LAST_CHANCE_COST = 3;
+	let lastChanceCard = null;
+	let lastChanceUsed = false;
+	const lastChanceDialog = document.getElementById('last-chance');
+	const lastChanceOptions = document.getElementById('last-chance-options');
+
+	function canOfferLastChance() {
+		if (currentLevel < 1 || lastChanceUsed || drawPile.length || bonusEchoExtraTurns > 0 ||
+			window._locusScenarioMode || window.loadedCustomLevelMeta || window._locusEditorApplied ||
+			document.body.classList.contains('classic-mode') || getSpendableCoinCount() < LAST_CHANCE_COST) return false;
+		if (isCurrentObjectiveCompleted() || currentHand.some(isCardPlayable)) return false;
+		return true;
+	}
+
+	function getLastChanceCards() {
+		if (!canOfferLastChance()) return [];
+		// In the discard pile used cards and skipped cards coexist. Old saves
+		// without a marker are deliberately ineligible rather than guessing.
+		return [...currentHand, ...discardPile.filter(card => card.unplayedDiscard)]
+			.filter(card => !card.isDeckCopy && !card.isLuckyCopy && !card.isBonusEchoReplayCopy &&
+				isWorld4CardAllowed(card) && cardHasPlayablePlacement(card));
+	}
+
+	function clearLastChancePreview() {
+		if (!lastChanceCard) return;
+		lastChanceCard = null;
+		cancelDesktopHoverDragKeepSelection({showPreview:false});
+		hideFloatingPreview();
+		removeCardControlButtons();
+		renderCurrentHand();
+	}
+
+	function offerLastChance() {
+		clearLastChancePreview();
+		const cards = getLastChanceCards();
+		if (!cards.length) return false;
+		if (lastChanceDialog.open) return true;
+		lastChanceOptions.replaceChildren();
+		document.getElementById('last-chance-balance').textContent = getSpendableCoinCount() + ' munten';
+		const objective = document.getElementById('objective-current').textContent.trim();
+		document.getElementById('last-chance-goal').textContent = objective;
+		const bonuses = getRemainingBonusCharges();
+		document.getElementById('last-chance-hint').textContent = bonuses
+			? 'Je hebt nog ' + bonuses + (bonuses === 1 ? ' bonus.' : ' bonussen.') + ' Je kunt ook terug naar het bord.'
+			: 'Je kunt dit één keer per level doen.';
+		for (const card of cards) {
+			const button = document.createElement('button');
+			button.type = 'button';
+			button.dataset.cardId = card.id;
+			const piece = buildPiecePreview(card.matrix, card.color.code);
+			const label = document.createElement('span');
+			const name = getColorDisplayName(card.color);
+			label.textContent = name.charAt(0).toUpperCase() + name.slice(1);
+			const special = card.isGolden || card.color.isGolden ? 'Goud' : card.isBonusBoost ? 'Boost' :
+				card.isBonusEcho ? 'Echo' : '';
+			const detail = document.createElement('small');
+			detail.textContent = [special, card.shapeName].filter(Boolean).join(' · ');
+			button.append(piece, label, detail);
+			button.onclick = () => {
+				if (!lastChanceDialog.open || !lastChanceOptions.contains(button)) return;
+				lastChanceDialog.close();
+				if (!canOfferLastChance()) return;
+				if (activeBonusPlacement) cancelActiveBonusPlacement({updateInventory:true,hidePreview:true});
+				lastChanceCard = card;
+				renderCurrentHand();
+				document.querySelector('#card-options .card-option')?.focus({preventScroll:true});
+			};
+			lastChanceOptions.appendChild(button);
+		}
+		lastChanceDialog.showModal();
+		lastChanceOptions.scrollTop = 0;
+		return true;
+	}
+
+	lastChanceDialog.querySelector('[data-back]').onclick = () => lastChanceDialog.close();
+	lastChanceDialog.querySelector('[data-finish]').onclick = () => {
+		if (!lastChanceDialog.open) return;
+		lastChanceDialog.close();
+		finalizeRoundCompletion();
+	};
+
 	function getRemainingBonusCharges() {
 		let total = BONUS_ORDER.reduce((sum, key) => sum + (bonusInventory[key] || 0), 0);
 		// Include free placements ("Gratis")
@@ -27129,6 +27262,7 @@ function getCollectedCoinCount(scores) {
 	}
 
 	function hideAllModals() {
+		lastChanceDialog.close();
 		hideCompleteRoundConfirm();
 		[roundModalLayer, shopModalLayer, upgradeModalLayer, preworldPickLayer].forEach(layer => {
 			if (layer) layer.classList.remove('show');
@@ -30160,6 +30294,9 @@ function resetWorldLayoutStyles() {
 	  clearWorld4Locks();
 
 	  currentLevel = level;
+	  lastChanceUsed = false;
+	  lastChanceCard = null;
+	  lastChanceDialog.close();
 	  const normalOpening = level > 0 && level <= 30 && !isLoadingGame && !opts.preserveLoadedCustomMeta;
 	  const seed = normalOpening ? (opts.openingSeed || Math.floor(Math.random() * 4294967296) || 1) : null;
 	  levelOpening = seed ? { level, seed } : null;
@@ -30388,6 +30525,7 @@ function resetWorldLayoutStyles() {
 	function serializeCard(card) {
 		return {
 			id: card.id,
+			unplayedDiscard: !!card.unplayedDiscard,
 			isDeckCopy: !!card.isDeckCopy,
 			isLuckyCopy: !!card.isLuckyCopy,
 			isBonusEchoReplayCopy: !!card.isBonusEchoReplayCopy,
@@ -30429,6 +30567,7 @@ function resetWorldLayoutStyles() {
 		  // Explicit run mode so loaders can distinguish normal vs custom/scenario sessions.
 		  runMode: isCustomBoardSession ? 'custom' : 'normal',
 		  levelOpening: !isCustomBoardSession && levelOpening?.level === currentLevel ? levelOpening : null,
+		  lastChanceUsed,
 		  turnFlags: { golden:goldenCardPlayedThisTurn, normal:nonGoldenCardPlayedThisTurn },
 		  activeBoosts: [...bonusBoostActiveColors],
 		  totalBonusesCollected, coinsCollectedThisLevel, bonusCoinMilestones, coinsAwardedFromScore,
@@ -31002,6 +31141,7 @@ function isWorld4CardAllowed(cardData) {
 		  
 		  return {
 			id: cardData.id || nextCardInstanceId(),
+			unplayedDiscard: !!cardData.unplayedDiscard,
 			isDeckCopy: !!cardData.isDeckCopy,
 			isLuckyCopy: !!cardData.isLuckyCopy,
 			isBonusEchoReplayCopy: !!cardData.isBonusEchoReplayCopy,
@@ -31108,6 +31248,7 @@ function isWorld4CardAllowed(cardData) {
 				window.hasPurchasedPlacement = !!gameState.purchasedPlacement;
 				updateBonusInventoryUI();
 				updateBuyPlacementButton();
+				lastChanceUsed = !!gameState.lastChanceUsed;
 				resumedTurn = gameState.turnFlags || null;
 				cardsPlayedThisTurn = Math.max(0, Number(gameState.cardsPlayedThisTurn) || 0);
 				recomputeTurnCardFlags();
@@ -32837,6 +32978,7 @@ function showFloatingPreview(shape, color, options = {}) {
 			updateDeckPreview();
 			return;
 		  }
+		  if (offerLastChance()) return;
 		  // End of round: warn about playable cards AND remaining bonuses.
 		  if (shouldWarnBeforeCompletingRound()) {
 			showCompleteRoundConfirm(finalizeRoundCompletion);

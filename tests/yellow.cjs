@@ -13,8 +13,10 @@ const assert = require('node:assert/strict');
     page.on('pageerror', err => errors.push(err.message));
     await page.addInitScript(() => localStorage.setItem('locus_tutorial_v1_done','1'));
     await page.goto(pathToFileURL(path.resolve(__dirname,'../index.html')).href);
-    const journey = process.argv.includes('--journey');
-    const runs = await page.evaluate(journey => {
+    const paid = process.argv.includes('--chance');
+    const singlesTest = process.argv.includes('--singles');
+    const journey = paid || singlesTest || process.argv.includes('--journey');
+    const runs = await page.evaluate(({journey,paid,singlesTest}) => {
       closePreworldPickModal();
       preLevelStarterPicksInProgress = false;
       preLevelStarterPicksDone = true;
@@ -76,6 +78,34 @@ const assert = require('node:assert/strict');
         if (key) finalizeBonusPlacement(placed,coins,{colorKey:key});
         else finalizeCardPlacement(placed,coins);
       }
+      // A single cell is most useful on the shortest route to a scoring tile.
+      // Consider only zones that can still contribute to the current 1.3 goal.
+      function planSingle() {
+        let best;
+        const goal = currentObjectiveId;
+        const all = goal.includes('total');
+        for (const key of ['green','blue','purple','yellow']) {
+          if (!all && !goal.includes(key) && !(goal.includes('tricolor') && key!=='green')) continue;
+          if (!all && !goal.includes('rows') && latestScoreSnapshot[key] >=
+              (goal.includes('tricolor') ? 8 : key==='green' ? 16 : 20)) continue;
+          const zone = document.getElementById(key+'-zone');
+          const cells = [...zone.querySelectorAll('.cell:not(.void-cell)')];
+          const open = cells.filter(c=>!c.classList.contains('active'));
+          const scored = new Set(cells.filter(c=>c.matches('.active.bold-cell')).map(c=>c.dataset.y));
+          const targets = open.filter(c=>key==='green' ? c.matches('.end-cell') :
+            c.matches('.bold-cell') && (key!=='blue' || !scored.has(c.dataset.y)));
+          for (const cell of open) {
+            const x=+cell.dataset.x, y=+cell.dataset.y;
+            if (!canPlace(zone,x,y,[[1]])) continue;
+            const cost = key==='yellow' ? open.filter(c=>+c.dataset.x===x).length :
+              1+Math.min(...targets.map(c=>Math.abs(x-c.dataset.x)+Math.abs(y-c.dataset.y)));
+            if (!Number.isFinite(cost)) continue;
+            const value = -cost*10 + Number(cell.matches('.gold-cell'));
+            if (!best || value>best.value) best = {value,zone,x,y,shape:[[1]],card:{color:{name:'multikleur',code:'rainbow'}}};
+          }
+        }
+        return best;
+      }
       function runJourney(seed) {
         hideAllModals();
         resetObjectives();
@@ -115,6 +145,31 @@ const assert = require('node:assert/strict');
             place(move,move.card.key);
             charges++;
           }
+          const wonBefore = +isCurrentObjectiveCompleted();
+          const balance = getSpendableCoinCount();
+          let used = 0;
+          // Same boards and decisions through 1.3. Test another player strategy:
+          // spend remaining coins on ordinary single cells before closing the round.
+          if (singlesTest && level===3) {
+            while (!isCurrentObjectiveCompleted() && getSpendableCoinCount()>=2 && used<20) {
+              const move = planSingle();
+              if (!move) break;
+              onBuyPlacementClick();
+              if (!window.hasPurchasedPlacement) throw Error('Could not buy a block');
+              place(move,'purchased');
+              used++;
+            }
+          }
+          if (paid && offerLastChance()) {
+            const move = bestMove(getLastChanceCards());
+            if (!move) throw Error('Empty offer');
+            const button = [...lastChanceOptions.children].find(el => el.dataset.cardId===String(move.card.id));
+            button.click();
+            if (lastChanceCard !== move.card) throw Error('Wrong card');
+            place(move);
+            if (!lastChanceUsed || balance<3) throw Error('Invalid last chance');
+            used = 1;
+          }
           const score = latestScoreSnapshot.total;
           completeRound();
           const won = +lastRoundWasSuccess;
@@ -122,7 +177,7 @@ const assert = require('node:assert/strict');
           // Test only. After recording a loss on 1.3, try one discarded, unplayed card.
           // The variant does not spend coins, use follow-up bonuses or enter the next level.
           let rescue = '';
-          if (level===3 && !won) {
+          if (!paid && !singlesTest && level===3 && !won) {
             const move = bestMove(spare);
             if (move) {
               currentHand = [move.card];
@@ -130,7 +185,7 @@ const assert = require('node:assert/strict');
               rescue = +isCurrentObjectiveCompleted();
             } else rescue = 0;
           }
-          runs.push({seed,level,goal,deck,startCoins,charges,score,coins,won,rescue});
+          runs.push({seed,level,goal,deck,startCoins,charges,score,coins,won,...(paid || singlesTest ? {wonBefore,balance,used} : {rescue})});
           if (!won || level===3) return;
           roundModalNext.click();
           hideUnlockModal();
@@ -196,7 +251,7 @@ const assert = require('node:assert/strict');
         }
       }
       return runs;
-    }, journey);
+    }, {journey,paid,singlesTest});
     if (journey) {
       assert.equal(runs.filter(r => r.level===1).length,30);
       for (const level of [2,3]) assert.equal(runs.filter(r=>r.level===level).length,runs.filter(r=>r.level===level-1 && r.won).length);

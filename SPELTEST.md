@@ -1,6 +1,49 @@
-# Locus · Speltest van 19 december 2026
+# Locus · Speltests en balans
 
-## Vervolgproef met de winkel en de eerste drie levels
+## Laatste kans en de moeilijkheid van 1.3
+
+**De manier van spelen maakt veel uit.** Op dezelfde 16 borden van 1.3 won de bot 5 keer zonder losse blokjes en 12 keer met gerichte aankopen van losse blokjes. In beide gevallen bleef Laatste kans uit. Het doel en de prijzen van de bestaande hulpmiddelen op 1.3 zijn gelijk gebleven.
+
+| Opdracht op 1.3 | Zonder losse blokjes | Met gerichte aankopen |
+| --- | ---: | ---: |
+| Drie kleuren | 0/3 | 1/3 |
+| 30 punten totaal | 3/4 | 4/4 |
+| Twee gele kolommen | 0/3 | 2/3 |
+| 16 in groen | 0/2 | 1/2 |
+| 20 in blauw | 2/4 | 4/4 |
+| Alle opdrachten | 5/16 | 12/16 |
+
+De bot speelde vanuit dezelfde 30 starts. Daarvan haalden er 16 level 1.3. De kaartkeuzes, gewone zetten en verdiende bonussen bleven gelijk. In de tweede proef mocht de bot op 1.3 voor twee munten per stuk losse blokjes kopen voordat hij de ronde afsloot. Hij zocht de kortste resterende gele kolom of keek hoe dicht een zet bij een relevant scorevak lag. Hij kocht over alle partijen samen 18 blokjes. De scorebeloning van de ronde was toen nog niet beschikbaar.
+
+Dit zegt iets over de strategie van deze bot. Er is geen groep menselijke spelers getest en de bot plant zijn handen niet meerdere beurten vooruit. De eerdere uitslag van 5 op 16 is dus onvoldoende reden om 1.3 eenvoudiger te maken.
+
+### Hoe Laatste kans werkt
+
+- Kies in de campagne **Einde ronde** als je doel nog niet is gehaald. Zodra er geen speelbare handkaart, gewone trekking of bonusbeurt meer is, kun je met minstens drie munten een ongebruikte kaart terughalen. Het aanbod verschijnt alleen als er een geldige plaatsing bestaat.
+- Je kunt een eerder afgelegde kaart kiezen of een ongebruikte kaart uit de laatste hand. Gespeelde kaarten en tijdelijke kopieën vallen af. Je kunt ook terug naar het bord om een bonus te gebruiken.
+- Kiezen en wisselen zijn gratis. Een geldige plaatsing kost drie munten, ook als je het doel daarmee niet haalt. Ongedaan maken herstelt het saldo, de kaart en de mogelijkheid om opnieuw te kiezen.
+- Je krijgt deze mogelijkheid één keer per level. De introductie, klassieke weergave en eigen scenario’s zijn uitgesloten.
+
+### Proef met de betaalde versie
+
+In een aparte reeks kocht de bot geen losse blokjes. Hij koos Laatste kans zodra die mogelijkheid verscheen, ook als de extra zet weinig kans op succes had.
+
+| Level | Gestart | Doel al gehaald | Laatste kans gebruikt | Extra gewonnen | Totaal gewonnen |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1.1 | 30 | 27 | 1 | 0 | 27 |
+| 1.2 | 27 | 16 | 10 | 5 | 21 |
+| 1.3 | 21 | 10 | 7 | 2 | 12 |
+
+Zeven van de achttien extra zetten leverden alsnog winst op. Doordat de bot op 1.2 vaker won en de aankopen invloed hadden op de volgende ronde, is de groep op 1.3 anders dan in de vergelijking met losse blokjes. De twee uitkomsten van twaalf overwinningen hebben dus verschillende noemers.
+
+### Tests herhalen
+
+- `npm test` test de bediening met muis en gesimuleerde aanraking, wisselen, annuleren, ongeldige zetten, betaling, winst, opgeven, de gebruikslimiet, Ongedaan maken en de Citadel na herladen.
+- `npm run --silent singles` herhaalt de proef met losse blokjes op 1.3.
+- `npm run --silent chance` herhaalt de proef met Laatste kans in de eerste drie levels.
+- In beide CSV-bestanden toont `wonBefore` of het doel al was behaald, `balance` het saldo vóór de extra zetten en `won` de einduitslag. De kolom `used` telt respectievelijk gekochte blokjes en gespeelde Laatste kans-kaarten.
+
+## Eerdere proef met de winkel en de eerste drie levels
 
 ### Geel op 1.1
 
@@ -28,9 +71,7 @@ De bot start met zes gewone kaarten, koopt voor 2 + 3 + 4 en neemt na winst de g
 
 Het verschil tussen opdrachten verdient aandacht. Op 1.2 lukten 7 van 8 pogingen voor het totaaldoel en 1 van 5 voor groen met paars. Op 1.3 lukten 3 van 4 pogingen voor het totaaldoel en 2 van 4 voor blauw. Bij drie kleuren, twee gele kolommen en groen samen lukte geen van de acht pogingen. De strategie kijkt één zet vooruit en de groepen zijn klein. De opdrachten op 1.1 en 1.3 komen in vaste paren voor. De uitkomsten zijn daarom geen betrouwbare winstkansen voor spelers.
 
-**Ontwerpvoorstel voor 1.3**
-
-Geef een speler die het doel net mist één laatste keuze uit de ongebruikte kaarten die in dat level zijn afgelegd. In een proef na de elf verloren rondes kon de bot met één extra plaatsing twee keer alsnog het doel halen, bij 30 punten totaal en bij 16 punten in groen. Dat zou de uitslag op 1.3 van 5 naar 7 uit 16 brengen. De bot kreeg geen vervolgzetten met nieuw verdiende bonussen. Deze regel zit alleen in de test. Test bij spelers eerst of de keuze begrijpelijk is en of zij dezelfde kaart zouden terughalen.
+Bij de eerste proef met één gratis extra kaart na verlies op 1.3 haalde de bot twee van de elf verloren rondes alsnog. De betaalde versie is hierboven afzonderlijk getest.
 
 ### Winkel en techniek
 
@@ -44,7 +85,7 @@ Geef een speler die het doel net mist één laatste keuze uit de ongebruikte kaa
 
 - `npm test` voert de browsercontroles uit, inclusief de winkelproeven.
 - `npm run --silent yellow` schrijft de 60 gele partijen als CSV. De kolommen `cardsOnly`, `withBonus` en `withCoins` geven per meetmoment aan of het doel is gehaald.
-- `npm run --silent journey` schrijft de 73 gespeelde rondes als CSV. `won` is de werkelijke uitkomst met de huidige regels. `rescue` is alleen ingevuld na verlies op 1.3 en meet het ontwerpvoorstel.
+- `npm run --silent journey` schrijft de 73 gespeelde rondes als CSV. `won` is de uitkomst zonder Laatste kans. `rescue` is alleen ingevuld na verlies op 1.3 en meet de eerdere gratis proef.
 
 Getest in Chromium met muis en gesimuleerde aanraking. Fysieke apparaten, Safari en Firefox vallen buiten deze meting.
 

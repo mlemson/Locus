@@ -3,8 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "test": "node tests/world-table.cjs && node tests/citadel-touch.cjs && node tests/campaign.cjs && node tests/shop.cjs",
+    "test": "node tests/world-table.cjs && node tests/citadel-touch.cjs && node tests/campaign.cjs && node tests/shop.cjs && node tests/last-chance.cjs",
     "balance": "node tests/balance.cjs",
+    "singles": "node tests/yellow.cjs --singles",
+    "chance": "node tests/yellow.cjs --chance",
     "journey": "node tests/yellow.cjs --journey",
     "yellow": "node tests/yellow.cjs",
     "playtest": "node tests/first-level.cjs"
