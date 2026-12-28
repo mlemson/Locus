@@ -12121,9 +12121,9 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 
 	</style>
 	<link rel="stylesheet" href="responsive.css?v=20260914-final1">
-	<link rel="stylesheet" href="world-table.css?v=20261220-1">
+	<link rel="stylesheet" href="world-table.css?v=20261221-1">
 	<link rel="stylesheet" href="world4-citadel.css?v=20261220-1">
-	<script src="world-table.js?v=20261220-1"></script>
+	<script src="world-table.js?v=20261221-1"></script>
 	<script src="world4-citadel.js?v=20261220-1"></script>
 	<script src="world4-polish.js?v=20261220-1"></script>
 	<script>
@@ -21609,6 +21609,12 @@ function processDragPointerMove(ev) {
 	const touchOffsetY = getFingerLiftOffsetY(ev);
 	setElPos(draggedBlock, cursorX - offsetX, cursorY - offsetY - touchOffsetY);
 
+	if (isTouchPointer && document.body.classList.contains('table-tablet') && !activeBonusPlacement && selectedCardElement) {
+		// Show a snapped footprint instead of a second, finger-obscured piece.
+		draggedBlock.style.pointerEvents = 'none';
+		draggedBlock.style.opacity = window.LocusTable.dragPreview(cursorX, cursorY, touchOffsetY) ? '0' : '1';
+		return;
+	}
 	if (window.debugHoverPosition) {
 		console.log('Hover Debug:', {
 			cursorX, cursorY,
@@ -21838,6 +21844,12 @@ document.addEventListener('pointermove', ev => {
 		const bonusContext = activeBonusPlacement;
 		const isMobileLayout = window.innerWidth <= MOBILE_BREAKPOINT;
 		const isTouchDevice = ev.pointerType === 'touch' || ev.pointerType === 'pen';
+		if (isTouchDevice && document.body.classList.contains('table-tablet') && !bonusContext && selectedCardElement) {
+			suppressCardSelectUntil = Date.now() + 350;
+			releaseDragKeepSelection();
+			window.LocusTable.finishPreview(ev);
+			return;
+		}
 		// Desktop hover-drag: do not drop on pointerup (click-to-drop handles placement).
 		if (desktopHoverDragActive && !isMobileLayout && !isTouchDevice && (!bonusContext || bonusContext.desktopHover)) {
 			return;
@@ -22131,6 +22143,7 @@ document.addEventListener('pointermove', ev => {
 	}
 
 	function cleanupDragState({ clearBonus = false, updateInventory = false, hidePreview = false } = {}) {
+		window.LocusTable?.clearDraft();
 		const overlay = document.getElementById('drag-overlay');
 		const hadInteractiveDrag = !!(
 			draggedBlock ||
@@ -31467,6 +31480,11 @@ function isWorld4CardAllowed(cardData) {
 
 	function cancelDesktopHoverDragKeepSelection({ showPreview = false } = {}) {
 		if (!desktopHoverDragActive) return;
+		releaseDragKeepSelection();
+		if (showPreview && selectedShape && selectedColor) showFloatingPreview(selectedShape, selectedColor);
+	}
+
+	function releaseDragKeepSelection() {
 		const overlay = document.getElementById('drag-overlay');
 		try { draggedBlock?.remove(); } catch {}
 		draggedBlock = null;
@@ -31483,9 +31501,6 @@ function isWorld4CardAllowed(cardData) {
 		document.documentElement.style.cursor = '';
 		stopGlobalDragVisuals();
 		removeCardControlButtons();
-		if (showPreview && selectedShape && selectedColor) {
-			showFloatingPreview(selectedShape, selectedColor);
-		}
 	}
 
 	function startDesktopHoverDragFromSelection(cardEl, shape, color) {
@@ -31541,6 +31556,7 @@ function isWorld4CardAllowed(cardData) {
 	}
 
 	function selectCard(card, shape, color, options = {}) {
+		window.LocusTable?.clearDraft();
 		if (!card) return;
 		if (card.classList.contains('selection-disabled') && card !== selectedCardElement) return;
 		// BUG FIX: Als er een bonusblokje actief is en we klikken op een kaart,
@@ -32708,6 +32724,10 @@ function showFloatingPreview(shape, color, options = {}) {
 		const baseX = parseInt(cell.dataset.x, 10) || 0;
 		const baseY = parseInt(cell.dataset.y, 10) || 0;
 
+		commitTouchPlacement(zone, baseX, baseY);
+	}
+
+	function commitTouchPlacement(zone, baseX, baseY) {
 		// Check color as well as shape before committing a touch placement.
 		const targetColor = zone.dataset.color || zone.closest('[data-color]')?.dataset.color;
 		if (selectedColor.name !== 'multikleur' && selectedColor.name !== targetColor) return;
@@ -32726,13 +32746,10 @@ function showFloatingPreview(shape, color, options = {}) {
 				// Voer na-plaatsing logica uit
 				if (rotateButton) rotateButton.disabled = true;
 				if (mirrorButton) mirrorButton.disabled = true;
+				return true;
 			}
-		} else {
-			// Visual feedback dat plaatsing invalid is
-			// Preview uitgeschakeld
-			// showPreview(zone, selectedShape, baseX, baseY, false);
-			// setTimeout(() => clearPreview(zone), 300;
 		}
+		return false;
 	}
 	document.addEventListener('click', handleTouchCellPlacement, true);
 

@@ -4,16 +4,25 @@ De vijf kleurgebieden vormen één rustig speelbord op een donkerblauwe tafel.
 De bestaande spelregels, levels, kaarten, punten, munten en bonussen blijven
 in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
 
+[Tablet liggend](docs/tablet-liggend.png) · [Tablet staand](docs/tablet-staand.png)
+
 ## Indeling en bediening
 
 - Desktop: compacte score links, speelwereld centraal en hand rechts.
-- Tablet: speelwereld boven, hand en compacte status onderaan.
+- Op een tablet staan de hand en score naast het bord in liggende stand en
+  eronder in staande stand. Tik op de kleurnaam om dat gebied te vergroten.
+  Met **Overzicht** kom je terug bij alle kleuren.
+- Sleep op de tablet een handkaart naar het bord of tik eerst de kaart en
+  daarna een vakje aan. De gemarkeerde vorm is een voorbeeld. Versleep die
+  vorm of tik een ander vakje aan. Met **Draai** en **Spiegel** pas je de vorm
+  aan. Strepen geven aan dat de zet niet kan. Alleen **Plaats** speelt de kaart.
+  Met **Annuleer** vervalt de selectie. Bonusblokjes behouden hun eigen bediening.
 - Telefoon: één kleurgebied tegelijk, kleurknoppen boven het bord, hand en status
   binnen handbereik. Liggend staan hand en status naast het bord.
 - Grote kaarten verschuiven met één vinger, muissleep, trackpad, muiswiel of
   pijltjestoetsen op het speelgebied. Randknoppen verschuiven 36% van het venster.
   Fades en pijlen verschijnen alleen waar nog kaart buiten beeld ligt.
-- Selecteer een kaart, draai/spiegel met de handknoppen en tik op een geldige cel.
+- Op de telefoon selecteer je een kaart, draai of spiegel je met de handknoppen en tik je op een geldige cel.
   Slepen om het gebied te bekijken plaatst geen kaart. De knop op de plek van Undo annuleert
   een selectie. Undo draait de laatste plaatsing terug.
 - Het menu biedt de klassieke weergave. De wissel hergebruikt het bestaande bord.
@@ -24,7 +33,9 @@ blijven vlak, zodat hun coördinaten en hitboxes niet vervormen.
 
 ## Correcties celmaat en uitlijning
 
-De kleurgebieden delen één celmaat. Op grote schermen telt in wereld 1 ook de ruimte voor de andere velden mee. Bij groen telt alleen het speelbare deel.
+Op desktop delen de kleurgebieden één celmaat. Op telefoon en tablet krijgt
+elk veld een eigen maat, minimaal 22 px (27 px in de Citadel). Op de tablet
+zijn de vakjes in een vergroot veld 32 tot 36 px. Bij groen telt alleen het speelbare deel.
 Sleepblokken gebruiken diezelfde maat. Groene startcellen behouden hun donkere
 rand; eindcellen hebben weer een herkenbare donkergroene vulling. Symbolen en
 portalen staan in het midden en muntjes schalen mee (58% van de celbreedte).

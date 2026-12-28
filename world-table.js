@@ -27,14 +27,151 @@
     b.setAttribute('aria-label', label); b.title = label; b.textContent = text;
     return b;
   }
+  // Tablet moves are tentative. Keep the actual board untouched until confirmation.
+  let draft = null, actions, expanded = null;
+  function enableQuickTap(control) {
+    // Browsers can drop the compatibility click immediately after a swipe.
+    control.addEventListener('touchend', e => {
+      if (!e.cancelable) return;
+      e.preventDefault();
+      const touch = e.changedTouches[0];
+      if (!e.touches.length && control.contains(document.elementFromPoint(touch.clientX,touch.clientY))) control.click();
+    }, {passive:false});
+  }
+  function createActions() {
+    actions = document.createElement('div');
+    actions.id = 'table-placement';
+    actions.hidden = true;
+    actions.setAttribute('role','group');
+    actions.setAttribute('aria-label','Zet aanpassen');
+    for (const [id,label,path] of [
+      ['rotate','Draai','M20 10a8 8 0 1 0-2 8 M20 4v6h-6'],
+      ['mirror','Spiegel','M12 3v18 M8 5L2 18h6z M16 5l6 13h-6z'],
+      ['cancel','Annuleer','M6 6l12 12M18 6L6 18'],
+      ['place','Plaats','M4 12l5 5L20 6']
+    ]) {
+      const control = button(label, '', 'placement-' + id);
+      control.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><span>${label}</span>`;
+      control.onclick = () => {
+        if (!currentDraft()) return clearDraft();
+        if (id === 'place') {
+          const {zone,x,y,cells} = draft;
+          clearDraft();
+          if (commitTouchPlacement(zone,x,y) && !reducedMotion()) {
+            cells.forEach(cell => cell.animate?.([
+              {filter:'brightness(1.6)',scale:'.84'}, {scale:'1.06',offset:.65}, {scale:'1'}
+            ], {duration:220,easing:'ease-out'}));
+          }
+        } else if (id === 'cancel') $('table-cancel').click();
+        else {
+          $(id + '-card-btn').click();
+          refreshDraft();
+        }
+      };
+      enableQuickTap(control);
+      actions.append(control);
+    }
+    app.append(actions);
+  }
+  function clearDraft() {
+    if (!draft) return;
+    for (const c of draft.cells) c.removeAttribute('data-placement');
+    actions.hidden = true;
+    draft = null;
+  }
+  function currentDraft() {
+    return tablet && draft && draft.card === selectedCardElement && draft.card.isConnected &&
+      draft.anchor.isConnected && draft.anchor.getClientRects().length && selectedShape && selectedColor;
+  }
+  function positionActions() {
+    if (!draft || actions.hidden) return;
+    const frame = draft.anchor.closest('.table-zone-frame').getBoundingClientRect();
+    const rects = draft.cells.map(c => c.getBoundingClientRect());
+    const top = Math.min(...rects.map(r => r.top)), bottom = Math.max(...rects.map(r => r.bottom));
+    const left = Math.min(...rects.map(r => r.left)), right = Math.max(...rects.map(r => r.right));
+    if (bottom < frame.top || top > frame.bottom || right < frame.left || left > frame.right) return clearDraft();
+    const y = bottom + actions.offsetHeight + 20 <= innerHeight ? bottom + 10 : top - actions.offsetHeight - 10;
+    actions.style.top = Math.max(8,y) + 'px';
+    actions.style.left = Math.max(8,Math.min(innerWidth-actions.offsetWidth-8,(left+right-actions.offsetWidth)/2)) + 'px';
+  }
+  function previewAt(anchor, moving = false) {
+    if (!anchor || !selectedCardElement || !selectedShape || !selectedColor) return clearDraft();
+    if (draft?.anchor === anchor && draft.shape === selectedShape && draft.moving === moving) return;
+    clearDraft();
+    const zone = anchor.closest('.zone');
+    const bounds = getSolidShapeBounds(selectedShape);
+    const x = Number(anchor.dataset.x) - Math.floor((bounds.minX + bounds.maxX)/2);
+    const y = Number(anchor.dataset.y) - Math.floor((bounds.minY + bounds.maxY)/2);
+    const matches = selectedColor.name === 'multikleur' || selectedColor.name === zone.dataset.color;
+    const valid = matches && canPlace(zone,x,y,selectedShape);
+    const cells = [];
+    selectedShape.forEach((row,j) => row.forEach((value,i) => {
+      if (!value) return;
+      const cell = getCell(zone,x+i,y+j);
+      if (!cell || (isOptionalShapeCell(value) && cell.classList.contains('active'))) return;
+      cell.dataset.placement = !valid ? 'blocked' : isOptionalShapeCell(value) ? 'optional' : 'valid';
+      cells.push(cell);
+    }));
+    if (!cells.length) {
+      anchor.dataset.placement = 'blocked';
+      cells.push(anchor);
+    }
+    draft = {anchor,zone,x,y,cells,moving,shape:selectedShape,card:selectedCardElement};
+    if (moving) return;
+    const place = actions.querySelector('.placement-place');
+    place.disabled = !valid;
+    const label = valid ? 'Plaats' : matches ? 'Past niet' : 'Andere kleur';
+    place.lastElementChild.textContent = label;
+    place.setAttribute('aria-label',label);
+    actions.hidden = false;
+    positionActions();
+  }
+  function refreshDraft() {
+    if (!draft) return;
+    if (!currentDraft()) return clearDraft();
+    if (draft.shape !== selectedShape) previewAt(draft.anchor,draft.moving);
+    else positionActions();
+  }
+  function dragPreview(x,y,lift) {
+    // Bridge the 2px grid gutters. Fall back to the fingertip along the top edge.
+    for (const [dx,dy] of [[0,-lift],[-2,-lift-2],[2,2-lift],[0,0]]) {
+      const cell = document.elementFromPoint(x+dx,y+dy)?.closest('.table-zone-frame .cell');
+      if (cell && !cell.matches('.void-cell,[data-disabled=true]')) {
+        previewAt(cell,true);
+        return true;
+      }
+    }
+    clearDraft();
+    return false;
+  }
+  function finishPreview(event) {
+    if (draft) return previewAt(draft.anchor);
+    // A loose drop on the coloured margin still gives the player a movable
+    // preview. Only search on release, never on every frame of a drag.
+    const {clientX:x,clientY:y} = event;
+    const frame = document.elementFromPoint(x,y)?.closest('.table-zone-frame');
+    if (!frame) return;
+    const box = frame.getBoundingClientRect();
+    let closest, distance = Infinity;
+    for (const cell of frame.querySelectorAll('.cell:not(.void-cell):not([data-disabled=true])')) {
+      const r = cell.getBoundingClientRect();
+      const cx = r.left + r.width/2, cy = r.top + r.height/2;
+      if (!r.width || cx < box.left || cx > box.right || cy < box.top || cy > box.bottom) continue;
+      const d = Math.hypot(x-cx,y-cy);
+      if (d < distance) { distance = d; closest = cell; }
+    }
+    previewAt(closest);
+  }
   function suspend() {
+    clearDraft();
+    expanded = null;
     if (!app) return;
     for (const [node, marker] of homes) if (marker.parentNode) marker.after(node);
     for (const {zone} of frames.values()) {
       zone.style.removeProperty('--cell-size'); zone.style.removeProperty('--board-grid-gap');
       zone.style.removeProperty('--table-cell-size');
     }
-    document.body.classList.remove('table-ui', 'table-phone', 'table-landscape', 'table-tablet', 'table-placement-touch');
+    document.body.classList.remove('table-ui', 'table-phone', 'table-landscape', 'table-tablet');
     app.hidden = true;
   }
   function create() {
@@ -42,6 +179,7 @@
     app.id = 'table-app';
     app.innerHTML = '<header id="table-header"><div id="table-brand"><span class="table-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>LOCUS<small>Een wereld in elke zet</small></span></div><div id="table-objective"></div><div id="table-tools"></div></header><aside id="table-status" aria-label="Score en bonussen"></aside><section id="table-world" aria-label="Speelwereld"><nav id="table-tabs" aria-label="Kies een kleurgebied"></nav><div id="table-stage"></div></section><aside id="table-hand" aria-label="Jouw hand"></aside>';
     document.body.append(app);
+    createActions();
     const help = button('Spelregels', '?', 'table-tool');
     help.onclick = () => showRulesModal();
     $('table-tools').append(help);
@@ -66,6 +204,14 @@
       const labelScore = document.createElement('span'); labelScore.className = 'table-zone-score'; labelScore.textContent = '0';
       label.append(labelName, labelScore);
       label.setAttribute('aria-hidden', 'true'); frame.append(label);
+      const zoom = button('Vergroot ' + name, '', 'table-zoom');
+      zoom.onclick = () => {
+        expanded = expanded === key ? null : key;
+        clearDraft();
+        focus(zone);
+      };
+      enableQuickTap(zoom);
+      frame.append(zoom);
       const cues = {};
       for (const [dir, symbol, word] of [['left','‹','links'],['right','›','rechts'],['top','⌃','boven'],['bottom','⌄','beneden']]) {
         const cue = button(`${name}: schuif naar ${word}`, symbol, `table-edge table-edge-${dir}`);
@@ -85,7 +231,7 @@
       zone.style.setProperty('-webkit-overflow-scrolling', 'touch');
       zone.tabIndex = 0;
       zone.setAttribute('aria-label', `${name} speelveld. Gebruik de pijltjestoetsen om te verschuiven.`);
-      zone.addEventListener('scroll', () => updateEdges(key), {passive: true});
+      zone.addEventListener('scroll', () => { updateEdges(key); positionActions(); }, {passive: true});
       zone.addEventListener('keydown', e => {
         if (e.target !== zone || !e.key.startsWith('Arrow')) return;
         const map = {ArrowLeft:'left', ArrowRight:'right', ArrowUp:'top', ArrowDown:'bottom'};
@@ -110,7 +256,7 @@
         e.preventDefault(); e.stopPropagation(); focus(zone);
       });
       $('table-tabs').append(tab);
-      frames.set(key, {frame, zone, cues, tab, generation: null});
+      frames.set(key, {frame, zone, cues, tab, zoom, name, generation: null});
       new ResizeObserver(schedule).observe(zone);
       new MutationObserver(records => {
         if (records.some(record => [...record.addedNodes].some(node =>
@@ -183,8 +329,10 @@
       if (!enabled() || e.button !== 0 || e.target.closest('button,.zone-info-popover')) return;
       if (typeof draggedBlock !== 'undefined' && draggedBlock) return;
       if (gesture) return;
+      const adjusting = tablet && draft && e.target.closest('[data-placement]') && e.pointerType !== 'mouse';
+      const origin = adjusting && draft.anchor.getBoundingClientRect();
       suppressedUntil = 0;
-      gesture = {id:e.pointerId, x:e.clientX, y:e.clientY,
+      gesture = {adjusting, origin, id:e.pointerId, x:e.clientX, y:e.clientY,
         left:zone.scrollLeft, top:zone.scrollTop, moved:false,
         native:e.pointerType === 'touch' || e.pointerType === 'pen',
         tablet:document.body.classList.contains('table-tablet')};
@@ -192,6 +340,10 @@
       // without preventDefault: the browser must still be allowed to start a pan.
       e.stopImmediatePropagation();
     }, true);
+    const moveDraft = e => {
+      const {origin,x,y} = gesture;
+      dragPreview(origin.left + origin.width/2 + e.clientX-x, origin.top + origin.height/2 + e.clientY-y, 0);
+    };
     zone.addEventListener('pointermove', e => {
       if (!gesture || gesture.id !== e.pointerId) return;
       const dx = e.clientX - gesture.x, dy = e.clientY - gesture.y;
@@ -199,6 +351,10 @@
       if (!gesture.moved && Math.hypot(dx, dy) < threshold) return;
       gesture.moved = true;
       zone.dataset.dragScrolling = 'true';
+      if (gesture.adjusting) {
+        moveDraft(e);
+        return;
+      }
       if (gesture.native) return;
       zone.classList.add('table-panning');
       if (!zone.hasPointerCapture(e.pointerId)) zone.setPointerCapture(e.pointerId);
@@ -214,6 +370,10 @@
       const moved = gesture.moved || e.type === 'pointercancel' ||
         Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) >= threshold;
       if (moved) {
+        if (gesture.adjusting) {
+          if (e.type === 'pointercancel') clearDraft();
+          else { moveDraft(e); finishPreview(e); }
+        }
         suppressedUntil = performance.now() + 400;
         e.stopImmediatePropagation();
       } else if (typeof debugMode !== 'undefined' && debugMode) {
@@ -224,7 +384,10 @@
       } else if (gesture.native) {
         // One tap, one placement: the compatibility click is suppressed below.
         suppressedUntil = performance.now() + 400;
-        if (typeof handleTouchCellPlacement === 'function') handleTouchCellPlacement(e);
+        const cell = e.target.closest('.cell:not(.void-cell):not([data-disabled=true])');
+        if (gesture.adjusting) refreshDraft();
+        else if (tablet && selectedCardElement && !activeBonusPlacement) previewAt(cell);
+        else if (typeof handleTouchCellPlacement === 'function') handleTouchCellPlacement(e);
         e.stopImmediatePropagation();
       }
       if (!gesture.native && zone.hasPointerCapture(e.pointerId)) zone.releasePointerCapture(e.pointerId);
@@ -236,7 +399,7 @@
   }
   // Registered before the game's document click handler, so a pan can never place a card.
   document.addEventListener('click', e => {
-    if (enabled() && e.target.closest('.table-zone-frame') && performance.now() < suppressedUntil) {
+    if (enabled() && e.target.closest('.table-zone-frame') && !e.target.closest('button') && performance.now() < suppressedUntil) {
       e.preventDefault(); e.stopImmediatePropagation();
     }
   }, true);
@@ -268,13 +431,11 @@
       }
     });
   }
-  // A phone shows just one zone. Fit its own geometry, independently of
-  // the other tabs. Card previews top out at 22px; keep that touch target
-  // even when a large map needs panning. The Citadel retains its 27px floor.
-  function phoneCellSize(key, zone, viewport, world, boardPadding) {
+  // Fit each touch zone independently, keeping a readable minimum on large maps.
+  function fitCellSize(key, zone, viewport, world, boardPadding) {
     const width = viewport.clientWidth - 28;
     const height = viewport.clientHeight - (key === 'green' ? 52 : boardPadding);
-    const min = world === 4 ? 27 : 22;
+    const min = expanded ? 32 : world === 4 ? 27 : 22;
     const size = fit => Math.max(min, Math.min(36, Math.floor(fit)));
     if (key === 'red') {
       // The four root maps form two tracks in each direction, with a 14px gutter.
@@ -296,7 +457,7 @@
       // Empty scaffolding around the branches does not need to fit on screen.
       const m = getZoneMetrics(zone);
       const fit = size(Math.min(width/(m.cols || 1), height/(m.rows || 1)));
-      return world === 1 ? fit : Math.max(27, fit);
+      return world === 1 || tablet ? fit : Math.max(27, fit);
     }
     const cols = Number(grid.dataset.cols) || 10, rows = Number(grid.dataset.rows) || 10;
     // Each regular track has a 2px gap except after the final cell. Blue
@@ -317,7 +478,7 @@
     let centerX = (grid.offsetLeft || 0) + start.offsetLeft + start.offsetWidth / 2;
     let centerY = (grid.offsetTop || 0) + start.offsetTop + start.offsetHeight / 2;
     // A compact tree can be off-centre in its large, invisible scaffold.
-    if (phone || (typeof currentLevel !== 'undefined' && currentLevel <= 10)) {
+    if (phone || tablet || (typeof currentLevel !== 'undefined' && currentLevel <= 10)) {
       const m = getZoneMetrics(zone);
       const size = start.offsetWidth;
       const margin = phone ? 0 : 12;
@@ -363,7 +524,7 @@
     const centers = anchorCells.map(c => c.offsetLeft + c.offsetWidth / 2);
     const minC = Math.min(...centers);
     const maxC = Math.max(...centers);
-    const desiredLeft = (phone ? grid.offsetLeft : 0) + ((minC + maxC) / 2) - (zone.clientWidth / 2);
+    const desiredLeft = (phone || tablet ? grid.offsetLeft : 0) + ((minC + maxC) / 2) - (zone.clientWidth / 2);
     zone.scrollLeft = Math.max(0, Math.min(maxLeft, desiredLeft));
   }
   function citadelLayout(keys, subLevel) {
@@ -393,6 +554,7 @@
     return {areas:rows.map(row => '"' + row.join(' ') + '"').join(' '), columns};
   }
   function layout() {
+    if (typeof getZoneMetrics !== 'function') return; // Game script loads after this module.
     if (!enabled()) { suspend(); return; }
     if (!app) create();
     app.hidden = false;
@@ -401,19 +563,9 @@
       (typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 1));
     tablet = !phone && coarseTouch && Math.min(innerWidth, innerHeight) >= 600 &&
       Math.max(innerWidth, innerHeight) <= 1600;
-    let placementTouchActive = false;
-    if (tablet) {
-      try {
-        placementTouchActive =
-          (typeof selectedCardElement !== 'undefined' && !!selectedCardElement) ||
-          (typeof activeBonusPlacement !== 'undefined' && !!activeBonusPlacement) ||
-          (typeof draggedBlock !== 'undefined' && !!draggedBlock);
-      } catch (_) {}
-    }
     document.body.classList.add('table-ui');
     document.body.classList.toggle('table-phone', phone);
     document.body.classList.toggle('table-tablet', tablet);
-    document.body.classList.toggle('table-placement-touch', placementTouchActive);
     document.body.classList.toggle('table-landscape', phone && innerWidth > innerHeight);
     document.body.classList.remove('desktop-portrait','desktop-landscape','touch-portrait','mobile-sidebar-layout','zoomed-in','board-loading','layout-reflow');
     const destinations = {board:'table-stage', 'objective-zone':'table-objective', scoreboard:'table-status',
@@ -449,12 +601,15 @@
       $('board').style.removeProperty('--citadel-areas');
       $('board').style.removeProperty('--citadel-columns');
     }
+    if (!tablet || !visible.some(([k,item]) => k === expanded && item.generation === item.zone.querySelector('.cell'))) expanded = null;
+    $('board').toggleAttribute('data-expanded', !!expanded);
     // Resolve tab visibility before measuring the available play area.
-    for (const [key, {zone, frame, tab}] of frames) {
-      // On iPad/tablet, a selected piece should own the gesture. This prevents
-      // Safari's native pan recognizer from cancelling an intended placement.
-      setStyleIfChanged(zone.style, 'touch-action', placementTouchActive ? 'none' : 'pan-x pan-y', 'important');
-      const isHidden = zone.style.display === 'none' || (phone && key !== focused);
+    for (const [key, {zone, frame, tab, zoom, name}] of frames) {
+      const label = expanded === key ? 'Terug naar overzicht' : 'Vergroot ' + name;
+      zoom.title = label;
+      zoom.setAttribute('aria-label',label);
+      zoom.setAttribute('aria-expanded',String(expanded === key));
+      const isHidden = zone.style.display === 'none' || (phone && key !== focused) || (!!expanded && key !== expanded);
       const display = isHidden ? 'none' : (phone ? 'block' : '');
       if (frame.hidden !== isHidden) frame.hidden = isHidden;
       if (frame.style.display !== display) frame.style.display = display;
@@ -478,7 +633,7 @@
       (viewport.clientWidth - 28) / cols - 2, (viewport.clientHeight - 50) / rows - 2)));
     // In the introductory world, fit the visible rectangular grids together
     // when possible. Keep a readable minimum and retain pan for larger maps.
-    if (worldInfo?.world === 1 && !phone) {
+    if (worldInfo?.world === 1 && !phone && !tablet) {
       for (const [, item] of visible) {
         const z = item.zone;
         if (!z.clientWidth || !z.clientHeight) continue;
@@ -503,7 +658,8 @@
     const sizes = new Map();
     const boardPadding = phone ? parseFloat(getComputedStyle(app).getPropertyValue('--board-inset')) + 12 : 0;
     for (const [key, {zone}] of frames) {
-      sizes.set(key, phone ? phoneCellSize(key, zone, viewport, worldInfo?.world, boardPadding) : cell);
+      sizes.set(key, tablet ? fitCellSize(key, zone, zone, worldInfo?.world, 50)
+        : phone ? fitCellSize(key, zone, viewport, worldInfo?.world, boardPadding) : cell);
     }
     setStyleIfChanged(document.body.style, '--table-cell-size', sizes.get(focused) + 'px');
     const menuButton = $('menu-toggle').getBoundingClientRect();
@@ -545,7 +701,7 @@
       // Re-anchor on a new map or phone geometry, never just for a tab or score change.
       const geometry = [zone.clientWidth, zone.clientHeight, cellSize].join('/');
       if (generation && zone.clientWidth && (item.generation !== generation ||
-          (phone && item.anchorGeometry !== geometry) ||
+          ((phone || tablet) && item.anchorGeometry !== geometry) ||
           (key === 'green' && worldInfo?.world === 1 && item.anchorSize !== cellSize))) {
         item.anchorGeometry = geometry;
         item.anchorSize = cellSize;
@@ -554,7 +710,7 @@
           anchorGreenStart(zone);
         } else if (key === 'blue') {
           anchorBlueStart(zone);
-        } else if (phone && key === 'yellow' && worldInfo?.world === 1) {
+        } else if ((phone || tablet) && key === 'yellow' && worldInfo?.world === 1) {
           // The introductory staircase starts in the lower left.
           zone.scrollTop = zone.scrollHeight;
           zone.scrollLeft = 0;
@@ -562,6 +718,7 @@
       }
       updateEdges(key);
     }
+    refreshDraft();
     fitCards();
     $('table-cancel').disabled = !(document.querySelector('#card-options .selected') ||
       (typeof activeBonusPlacement !== 'undefined' && activeBonusPlacement) ||
@@ -577,7 +734,7 @@
     const zone = node?.closest?.('.table-zone-frame')?.querySelector(':scope > .zone') || node || frames.get(focused)?.zone;
     return parseFloat(zone && getComputedStyle(zone).getPropertyValue('--cell-size')) || 26;
   }
-  window.LocusTable = {enabled, layout, schedule, focus, suspend, fitCards, zoneForColor, cellSize};
+  window.LocusTable = {enabled, layout, schedule, focus, suspend, fitCards, zoneForColor, cellSize, clearDraft, dragPreview, finishPreview};
   addEventListener('resize', schedule);
   document.addEventListener('DOMContentLoaded', schedule);
 })();

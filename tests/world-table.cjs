@@ -38,6 +38,78 @@ async function open(width, height, touch) {
   await page.waitForTimeout(350);
   return {page, errors};
 }
+async function preparePurpleCard(page) {
+  await page.evaluate(() => {
+    const card=document.querySelector('#card-options .card-option');
+    const color={name:'paars',code:'#a478e0'};
+    const shape=[[1,0],[1,1]];
+    card.cardColor=color; card.cardData.color=color; card.cardShape=shape; card.cardData.matrix=shape;
+    card.classList.remove('selection-disabled');
+    updateCardPattern(card,shape,color);
+  });
+}
+async function testTabletPlacement(width,height) {
+  const {page,errors}=await open(width,height,true);
+  await preparePurpleCard(page);
+  const card=page.locator('#card-options .card-option').first();
+  const active=()=>page.locator('#board .cell.active').count();
+  const cell=(x,y)=>page.locator(`#purple-zone .cell[data-x="${x}"][data-y="${y}"]`);
+  const before=await active();
+  const place=page.locator('.placement-place');
+  await card.tap();
+  await page.locator('#yellow-zone .cell:not(.void-cell)').nth(30).tap();
+  assert.ok(await place.isVisible() && await place.isDisabled(),'wrong colour cannot be confirmed');
+  await cell(3,4).tap();
+  assert.ok(await place.isEnabled());
+  const shape=()=>page.evaluate(()=>selectedShape);
+  await page.locator('.placement-rotate').tap();
+  assert.deepEqual(await shape(),[[1,1],[1,0]]);
+  await page.locator('.placement-mirror').tap();
+  assert.deepEqual(await shape(),[[1,1],[0,1]]);
+  await page.locator('.placement-cancel').tap();
+  assert.equal(await active(),before);
+  assert.equal(await page.locator('[data-placement]').count(),0);
+  const zoom=page.locator('[data-zone=purple] .table-zoom');
+  await zoom.tap();
+  assert.ok((await cell(3,4).boundingBox()).width>=32);
+  assert.equal(await page.locator('.table-zone-frame:visible').count(),1);
+  const cdp=await page.context().newCDPSession(page);
+  async function drag(from,to,lift=0) {
+    const a=await from.boundingBox(),b=await to.boundingBox();
+    for(let i=0;i<=8;i++) {
+      const t=i/8;
+      await cdp.send('Input.dispatchTouchEvent',{type:i?'touchMove':'touchStart',touchPoints:[{
+        x:(a.x+a.width/2)*(1-t)+(b.x+b.width/2)*t,
+        y:(a.y+a.height/2)*(1-t)+(b.y+b.height/2+lift)*t
+      }]});
+    }
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  }
+  const frame=await page.locator('[data-zone=purple].table-zone-frame').boundingBox();
+  const margin={boundingBox:()=>({x:frame.x+12,y:frame.y+frame.height/2,width:0,height:0})};
+  await drag(card,margin);
+  assert.ok(await place.isVisible(),'a drop in the coloured margin still offers adjustments');
+  await drag(card,cell(3,4),await page.evaluate(()=>TOUCH_FINGER_LIFT_PX));
+  assert.equal(await cell(3,4).getAttribute('data-placement'),'valid');
+  assert.ok(await place.isVisible());
+  if (process.env.SCREENSHOT_DIR) {
+    fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});
+    await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,`placement-${width}.png`)});
+  }
+  await drag(cell(3,4),cell(5,4));
+  assert.equal(await cell(5,4).getAttribute('data-placement'),'valid');
+  assert.equal(await cell(3,4).getAttribute('data-placement'),null);
+  assert.equal(await active(),before,'release is only a preview');
+  await place.tap();
+  await place.waitFor({state:"hidden"});
+  assert.equal(await active(),before+3);
+  assert.ok(await place.isHidden());
+  await zoom.tap();
+  assert.equal(await page.locator('.table-zone-frame:visible').count(),5);
+  assert.deepEqual(errors,[]);
+  console.log('PASS tablet preview, transform, cancel, zoom, drag and confirm',width);
+  await page.close();
+}
 (async () => {
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
   browser = await chromium.launch({headless:true, executablePath:process.env.CHROMIUM_EXECUTABLE || undefined, args:['--no-sandbox','--disable-gpu']});
@@ -113,7 +185,7 @@ async function open(width, height, touch) {
       assert.ok(Math.abs(drag-cell)<.1, 'drag matches '+color+' at '+width+'px: '+drag+'/'+cell);
       cellWidths.push(cell);
     }
-    if (layout.frameCount===1) assert.ok(cellWidths.every(w=>w>=22),'phone cells: '+cellWidths);
+    if (layout.frameCount===1 || touch) assert.ok(cellWidths.every(w=>w>=22),'touch cells: '+cellWidths);
     else assert.ok(cellWidths.every(w=>Math.abs(w-cellWidths[0])<.1),'shared table size: '+cellWidths);
     const markers=await page.evaluate(()=>{
       const zone=document.getElementById('green-zone');
@@ -155,16 +227,11 @@ async function open(width, height, touch) {
     console.log(`PASS layout ${width}x${height}`);
     await page.close();
   }
+  await testTabletPlacement(1024,768);
+  await testTabletPlacement(768,1024);
   const {page,errors}=await open(390,844,true);
   // A real tap selects a card; four rotations and two mirrors preserve its cells.
-  await page.evaluate(() => {
-    const card=document.querySelector('#card-options .card-option');
-    const color={name:'paars',code:'#a478e0'};
-    const shape=[[1,0],[1,1]];
-    card.cardColor=color; card.cardData.color=color; card.cardShape=shape; card.cardData.matrix=shape;
-    card.classList.remove('selection-disabled');
-    updateCardPattern(card,shape,color);
-  });
+  await preparePurpleCard(page);
   await page.locator('#card-options .card-option').first().tap();
   assert.equal(await page.evaluate(()=>selectedColor?.name),'paars');
   const initial=await page.evaluate(()=>JSON.stringify(selectedShape));

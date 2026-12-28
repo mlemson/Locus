@@ -11,7 +11,7 @@ const {chromium} = require('playwright');
     page.setDefaultTimeout(5000);
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(() => localStorage.setItem('locus_tutorial_v1_done','1'));
-    await page.goto(pathToFileURL(path.resolve(__dirname,'../index.html')).href);
+    await page.goto(process.env.LOCUS_TEST_URL || pathToFileURL(path.resolve(__dirname,'../index.html')).href);
     const grid = page.locator('#preworld-pick-grid');
     await grid.waitFor();
     for (const [width,height] of [[320,568],[390,844],[844,390],[768,1024],[1366,768]]) {
@@ -46,7 +46,11 @@ const {chromium} = require('playwright');
     await page.locator('#preworld-pick-confirm').tap();
     await page.waitForTimeout(500);
     assert.equal(await page.evaluate(() => ownedDeckBlueprints.length),9);
-    assert.equal(await page.locator('[data-zone=green] .table-edge:visible').count(),0);
+    const greenZoom = page.locator('[data-zone=green] .table-zoom');
+    await greenZoom.tap();
+    assert.equal(await page.locator('[data-zone=green] .table-edge:visible').count(),0,
+      'the full starter tree fits when enlarged');
+    await greenZoom.tap();
     console.log('PASS starter shapes, touch, budget, green navigation');
 
     const snapshot = () => page.evaluate(() => ({
