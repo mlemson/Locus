@@ -14634,29 +14634,9 @@ let shopLevel2Used = false;
 		29: [
 			{
 				id: 'level-29-penultimate',
-				description: 'Level 29: Op naar de finale! Scoor 600 punten totaal.',
+				description: 'Level 29: Scoor 600 punten totaal.',
 				short: 'Level 29',
-				check: scores => ((scores.yellow + scores.red + scores.green + scores.purple + scores.blue) + (scores?.bonus || 0)) >= 600
-			},
-			{
-				id: 'level-29-all-zones-active',
-				description: 'Level 29: Activeer minstens 75% van alle zones.',
-				short: 'Level 29',
-				check: () => {
-					const zones = ['yellow-zone', 'purple-zone', 'blue-zone', 'green-zone', 
-							   'red-grid1', 'red-grid2', 'red-grid3', 'red-grid4', 'red-grid5', 'red-grid6'];
-					let totalCells = 0;
-					let activeCells = 0;
-					zones.forEach(id => {
-						const zone = document.getElementById(id);
-						if (!zone) return;
-						const cells = zone.querySelectorAll('.cell:not(.void-cell)');
-						const active = zone.querySelectorAll('.cell.active:not(.void-cell)');
-						totalCells += cells.length;
-						activeCells += active.length;
-					});
-					return totalCells > 0 && (activeCells / totalCells) >= 0.75;
-				}
+				check: scores => scores.total >= 600
 			}
 		],
 		30: [

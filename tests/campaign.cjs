@@ -77,6 +77,32 @@ const {chromium} = require('playwright');
     }
     console.log('PASS reload across three worlds, objectives, cards, coins and maps');
 
+    // Level 3.9 used to roll a second objective requiring 75% board coverage.
+    const goal = 'level-29-penultimate';
+    const goals = await page.evaluate(() => {
+      startLevel(29, {openingSeed:8752});
+      return OBJECTIVE_TEMPLATES[29].map(o => o.id);
+    });
+    assert.deepEqual(goals, [goal]);
+    const opening = await snapshot();
+    assert.equal(opening.objective, goal);
+    await page.evaluate(() => {
+      const save = JSON.parse(localStorage.getItem('locusGameSave'));
+      save.currentObjectiveId = 'level-29-all-zones-active';
+      localStorage.setItem('locusGameSave', JSON.stringify(save));
+    });
+    await page.reload();
+    assert.deepEqual(await snapshot(), opening, 'old 3.9 save keeps its opening and gets the score goal');
+    const objective = page.locator('#objective-current');
+    assert.match(await objective.textContent(), /Scoor 600 punten totaal/);
+    const reached = await page.evaluate(() => [599,600,601,599].map(total => {
+      // Check the displayed total, including bonuses and any unassigned penalty.
+      updateObjectives({yellow:100,red:100,green:100,purple:100,blue:101,bonus:100,total,trapPenalty:601-total});
+      return [isCurrentObjectiveCompleted(), document.getElementById('objective-current').textContent.includes('(voltooid)')];
+    }));
+    assert.deepEqual(reached, [[false,false],[true,true],[true,true],[false,false]]);
+    console.log('PASS level 3.9 score target, completion text and old save');
+
     const checks = await page.evaluate(() => {
       const checks = {};
       const back = () => { undoInlineAllowUndoAt = 0; undo(); };
