@@ -12121,9 +12121,9 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 
 	</style>
 	<link rel="stylesheet" href="responsive.css?v=20260914-final1">
-	<link rel="stylesheet" href="world-table.css?v=20261228-2">
+	<link rel="stylesheet" href="world-table.css?v=20261228-3">
 	<link rel="stylesheet" href="world4-citadel.css?v=20261220-1">
-	<script src="world-table.js?v=20261228-2"></script>
+	<script src="world-table.js?v=20261228-3"></script>
 	<script src="world4-citadel.js?v=20261220-1"></script>
 	<script src="world4-polish.js?v=20261220-1"></script>
 	<script>
@@ -21157,6 +21157,7 @@ let shopLevel2Used = false;
   /** Keep every undo entry point in sync with the same history. */
   function updateUndoButton() {
 	const placementInProgress = !!(
+		(document.body?.classList.contains('table-tablet') && selectedCardElement) ||
 		draggedBlock ||
 		activeBonusPlacement ||
 		document.body?.classList.contains('dragging') ||
@@ -21846,8 +21847,10 @@ document.addEventListener('pointermove', ev => {
 		const isTouchDevice = ev.pointerType === 'touch' || ev.pointerType === 'pen';
 		if (isTouchDevice && document.body.classList.contains('table-tablet') && !bonusContext && selectedCardElement) {
 			suppressCardSelectUntil = Date.now() + 350;
+			const moved = dragHasMoved;
 			releaseDragKeepSelection();
-			window.LocusTable.finishPreview(ev);
+			if (moved) window.LocusTable.finishPreview();
+			else window.LocusTable.clearDraft();
 			return;
 		}
 		// Desktop hover-drag: do not drop on pointerup (click-to-drop handles placement).
@@ -31589,6 +31592,7 @@ function isWorld4CardAllowed(cardData) {
 			applyTurnCardLocks();
 			// Voorkom dat een snelle tweede klik direct weer selecteert
 			suppressCardSelectUntil = Date.now() + 500;
+			updateUndoButton();
 			return;
 		}
 		// For any other selection, always allow switching to a new card immediately.
@@ -31622,6 +31626,7 @@ function isWorld4CardAllowed(cardData) {
 		selectedCardElement = card;
 		selectedShape = currentShape;
 		selectedColor = currentColor;
+		updateUndoButton();
 		if (rotateButton) rotateButton.disabled = false;
 		if (mirrorButton) mirrorButton.disabled = false;
 		try {

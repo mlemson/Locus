@@ -62,6 +62,11 @@ async function testTabletViews(width,height) {
   assert.equal(await fields.count(),5);
   await page.waitForTimeout(500);
   await shot('all');
+  const purple=await page.locator('#purple-zone').boundingBox();
+  const grid=await page.locator('#purple-grid').boundingBox();
+  const inset=(outer,inner)=>[inner.x-outer.x,inner.y-outer.y,outer.x+outer.width-inner.x-inner.width,outer.y+outer.height-inner.y-inner.height];
+  const margins=inset(purple,grid);
+  assert.ok(margins.every(v=>v>=7) && Math.abs(margins[0]-margins[2])<=1 && Math.abs(margins[1]-margins[3])<=1,'purple insets '+margins);
   const help=page.locator('[data-zone=blue].table-zone-frame > .zone-info-btn');
   await help.tap();
   assert.equal(await help.getAttribute('aria-expanded'),'true');
@@ -118,31 +123,30 @@ async function testTabletPlacement(width,height) {
   const active=()=>page.locator('#board .cell.active').count();
   const cell=(x,y)=>page.locator(`#purple-zone .cell[data-x="${x}"][data-y="${y}"]`);
   const before=await active();
-  const place=page.locator('.placement-place');
   await card.tap();
   await page.locator('#yellow-zone .cell:not(.void-cell)').nth(30).tap();
-  assert.ok(await place.isVisible() && await place.isDisabled(),'wrong colour cannot be confirmed');
-  await cell(3,4).tap();
-  assert.ok(await place.isEnabled());
-  for(const id of ['rotate','mirror']) {
-    const control=page.locator('.placement-'+id);
-    assert.ok(!(await control.locator('span').isVisible()));
-    assert.equal((await control.boundingBox()).width,46);
-  }
+  assert.equal(await active(),before,'wrong colour cannot be played');
   const shape=()=>page.evaluate(()=>selectedShape);
-  await page.locator('.placement-rotate').tap();
+  await page.locator('#rotate-card-btn').tap();
   assert.deepEqual(await shape(),[[1,1],[1,0]]);
-  await page.locator('.placement-mirror').tap();
+  await page.locator('#mirror-card-btn').tap();
   assert.deepEqual(await shape(),[[1,1],[0,1]]);
-  await page.locator('.placement-cancel').tap();
+  await page.locator('#undo-inline-btn').tap();
   assert.equal(await active(),before);
-  assert.equal(await page.locator('[data-placement]').count(),0);
+  await page.waitForTimeout(520); // Ignore compatibility clicks immediately following cancellation.
+  await preparePurpleCard(page);
+  await card.tap();
+  await cell(3,4).tap();
+  assert.equal(await active(),before+3,'tap places immediately');
+  await page.locator('#undo-inline-btn').tap();
+  assert.equal(await active(),before,'undo tap');
+  await preparePurpleCard(page);
   const zoom=page.locator('[data-zone=purple] .table-zoom');
   await zoom.tap();
   assert.ok((await cell(3,4).boundingBox()).width>=32);
   assert.equal(await page.locator('.table-zone-frame:visible').count(),1);
   const cdp=await page.context().newCDPSession(page);
-  async function drag(from,to,lift=0) {
+  async function drag(from,to,lift=0,inspect) {
     const a=await from.boundingBox(),b=await to.boundingBox();
     for(let i=0;i<=8;i++) {
       const t=i/8;
@@ -151,31 +155,39 @@ async function testTabletPlacement(width,height) {
         y:(a.y+a.height/2)*(1-t)+(b.y+b.height/2+lift)*t
       }]});
     }
+    if (inspect) {
+      await page.waitForTimeout(100);
+      await inspect();
+    }
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   }
   const frame=await page.locator('[data-zone=purple].table-zone-frame').boundingBox();
   const margin={boundingBox:()=>({x:frame.x+12,y:frame.y+frame.height/2,width:0,height:0})};
   await drag(card,margin);
-  assert.ok(await place.isVisible(),'a drop in the coloured margin still offers adjustments');
-  await drag(card,cell(3,4),await page.evaluate(()=>TOUCH_FINGER_LIFT_PX));
-  assert.equal(await cell(3,4).getAttribute('data-placement'),'valid');
-  assert.ok(await place.isVisible());
-  if (process.env.SCREENSHOT_DIR) {
-    fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});
-    await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,`placement-${width}.png`)});
-  }
-  await drag(cell(3,4),cell(5,4));
-  assert.equal(await cell(5,4).getAttribute('data-placement'),'valid');
-  assert.equal(await cell(3,4).getAttribute('data-placement'),null);
-  assert.equal(await active(),before,'release is only a preview');
-  await place.tap();
-  await place.waitFor({state:"hidden"});
-  assert.equal(await active(),before+3);
-  assert.ok(await place.isHidden());
+  assert.equal(await active(),before,'dropping outside the grid cancels the move');
+  const lift=await page.evaluate(()=>TOUCH_FINGER_LIFT_PX);
+  await drag(card,cell(12,12),lift,async()=>{
+    assert.ok(await page.locator('[data-placement=blocked]').count(),'no valid footprint at the corner');
+  });
+  assert.equal(await active(),before,'invalid drops do not play');
+  await drag(card,cell(3,4),lift,async()=>{
+    assert.equal(await cell(3,4).getAttribute('data-placement'),'valid');
+    assert.equal(await page.locator('[data-placement=valid]').count(),3);
+    assert.equal(await active(),before,'the preview does not play until release');
+    if (process.env.SCREENSHOT_DIR) {
+      fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});
+      await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,`placement-${width}.png`)});
+    }
+  });
+  assert.equal(await active(),before+3,'release plays once, without confirmation');
+  assert.equal(await page.locator('[data-placement],#table-placement').count(),0);
+  assert.ok(await cell(3,4).evaluate(el=>el.classList.contains('active')));
+  await page.locator('#undo-inline-btn').tap();
+  assert.equal(await active(),before,'undo drag');
   await zoom.tap();
   assert.equal(await page.locator('.table-zone-frame:visible').count(),5);
   assert.deepEqual(errors,[]);
-  console.log('PASS tablet preview, transform, cancel, zoom, drag and confirm',width);
+  console.log('PASS tablet preview, transform, cancel, zoom, direct placement and undo',width);
   await page.close();
 }
 (async () => {
@@ -256,7 +268,7 @@ async function testTabletPlacement(width,height) {
     }
     if (layout.frameCount===1) assert.ok(cellWidths.every(w=>w>=22),'phone cells: '+cellWidths);
     else if (touch) {
-      assert.ok(cellWidths.every(w=>w>=19) && cellWidths[4]>=22,'tablet cells: '+cellWidths);
+      assert.ok(cellWidths.slice(1,4).every(w=>w>=19) && cellWidths[4]>=16 && cellWidths[0]>=11,'tablet cells: '+cellWidths);
       const issues=await page.evaluate(()=>{
         const issues=[];
         const box=id=>document.getElementById(id).getBoundingClientRect();

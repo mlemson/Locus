@@ -931,7 +931,7 @@ body.table-phone #card-options.last-chance-hand::after { grid-column:2/-1; }
 }
 
 /* Tablet: the colour badge doubles as a zoom toggle. */
-.table-zoom, #table-placement[hidden] { display:none !important; }
+.table-zoom { display:none !important; }
 body.table-tablet #table-app#table-app {
   & #board[data-expanded] .table-zone-frame { grid-area:1 / 1 / -1 / -1 !important; }
   & .table-zone-label::after { content:'⤢'; font:20px/1 sans-serif; }
@@ -943,34 +943,25 @@ body.table-tablet #table-app#table-app {
   & #board[data-expanded] .table-zoom { width:182px; }
   & #card-options .card-option { touch-action:none !important; }
   & .table-zone-frame .cell[data-placement] {
-    touch-action:none !important; outline:2px solid #fff !important; outline-offset:-2px !important;
-    background:#19494e !important; box-shadow:0 1px 5px #112c45aa,inset 0 0 0 4px #52e4bd !important;
+    --tile:var(--piece-tint,var(--zone-tint));
+    z-index:6; opacity:1 !important;
+    background:linear-gradient(155deg,color-mix(in srgb,var(--tile),white 16%),var(--tile) 46%,color-mix(in srgb,var(--tile),#17244a 25%)) !important;
+    border-color:transparent !important;
+    outline:1.5px solid white !important; outline-offset:0 !important;
+    box-shadow:inset 0 2px 0 #ffffff60,inset 0 -3px 0 #1b194d40,0 3px 7px #16234980 !important;
   }
   & .table-zone-frame .cell[data-placement=blocked] {
-    background:repeating-linear-gradient(135deg,#9a394a 0 5px,#be5666 5px 9px) !important;
-    box-shadow:0 1px 4px #64233466 !important;
+    background:linear-gradient(145deg,#ffa3a2aa,#c83954bc) !important;
+    outline:2px dashed #982c46 !important; outline-offset:-2px !important;
+    box-shadow:inset 0 1px 3px #8a143320 !important;
   }
-  & .table-zone-frame .cell[data-placement=optional] { outline-style:dashed !important; opacity:.65; }
+  & .table-zone-frame .cell[data-placement=optional] { outline-style:dashed !important; opacity:.72 !important; }
   & :is(#rotate-card-btn,#mirror-card-btn,#new-cards-btn)::before,
   & :is(#rotate-card-btn,#mirror-card-btn,#new-cards-btn)::after {
     position:static !important; transform:none !important; line-height:1 !important; width:auto !important;
   }
 }
 body.table-tablet.dragging #table-app#table-app .table-zoom { pointer-events:none; }
-#table-placement {
-  position:fixed; display:flex; gap:5px; padding:6px; border:1px solid #80a8c270;
-  background:#0f2031; border-radius:18px; z-index:500; box-shadow:0 6px 20px #06142655;
-  & button {
-    display:grid; justify-items:center; align-content:center; gap:3px; width:68px; height:56px;
-    font:600 12px/1.1 system-ui; color:#f1f8ff; background:#243c51; border:0;
-    border-radius:12px; padding:0; touch-action:manipulation;
-  }
-  & svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-  & .placement-place { background:#7ce6c2; color:#10342e; width:88px; }
-  & .placement-place:disabled { background:#482b3a; color:#ffc1bf; opacity:1; }
-  & .placement-place:disabled svg { display:none; }
-  & button:active { background:#40627d; color:white; }
-}
 /* The tablet keeps the colour switcher available in every board view. */
 body.table-ui.table-tablet #table-app#table-app {
   & #table-tabs {
@@ -1054,12 +1045,17 @@ body.table-ui.table-tablet #table-app#table-app {
   & #table-tabs { padding-bottom:8px; }
   & #board { gap:9px !important; }
   & #board[data-visible-zones="5"]:not([data-duo],[data-table-citadel]) {
-    grid-template-columns:minmax(0,1fr) minmax(0,1fr) clamp(22%,var(--blue-track),35%) !important;
+    grid-template-columns:minmax(min(38.5%,var(--purple-track)),1fr) minmax(0,1fr) clamp(20%,var(--blue-track),27.5%) !important;
   }
   & .table-zone-frame { border-radius:15px; }
   & .table-zone-frame > .zone {
     inset:34px 0 0 !important; height:calc(100% - 34px) !important;
     padding:8px !important; box-shadow:none !important;
+  }
+  & #purple-zone #purple-grid { gap:var(--board-grid-gap) !important; }
+  & #purple-zone .cell { border-radius:min(5px,22%) !important; }
+  & #purple-zone {
+    display:grid !important; place-content:center !important;
   }
   & .table-zone-frame::after { top:34px; }
   & .table-zone-frame .table-zone-label {
@@ -1189,11 +1185,5 @@ body.table-ui.table-tablet #table-app#table-app {
     & #table-hand #card-choice-zone, & #table-status #bonus-zone { padding:5px !important; }
     & #table-hand #card-action-buttons, & #table-status #bonus-inventory { gap:4px !important; }
   }
-}
-body.table-tablet #table-placement {
-  gap:4px; padding:5px; border-radius:15px;
-  & button { width:46px; height:46px; border-radius:10px; }
-  & button:not(.placement-place) span { display:none; }
-  & .placement-place { width:84px; display:flex; align-items:center; justify-content:center; gap:4px; }
 }
 }

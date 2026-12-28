@@ -27,8 +27,7 @@
     b.setAttribute('aria-label', label); b.title = label; b.textContent = text;
     return b;
   }
-  // Tablet moves are tentative. Keep the actual board untouched until confirmation.
-  let draft = null, actions, expanded = null;
+  let draft = null, expanded = null;
   function enableQuickTap(control) {
     // Browsers can drop the compatibility click immediately after a swipe.
     control.addEventListener('touchend', e => {
@@ -38,65 +37,19 @@
       if (!e.touches.length && control.contains(document.elementFromPoint(touch.clientX,touch.clientY))) control.click();
     }, {passive:false});
   }
-  function createActions() {
-    actions = document.createElement('div');
-    actions.id = 'table-placement';
-    actions.hidden = true;
-    actions.setAttribute('role','group');
-    actions.setAttribute('aria-label','Zet aanpassen');
-    for (const [id,label,path] of [
-      ['rotate','Draai','M20 10a8 8 0 1 0-2 8 M20 4v6h-6'],
-      ['mirror','Spiegel','M12 3v18 M8 5L2 18h6z M16 5l6 13h-6z'],
-      ['cancel','Annuleer','M6 6l12 12M18 6L6 18'],
-      ['place','Plaats','M4 12l5 5L20 6']
-    ]) {
-      const control = button(label, '', 'placement-' + id);
-      control.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg><span>${label}</span>`;
-      control.onclick = () => {
-        if (!currentDraft()) return clearDraft();
-        if (id === 'place') {
-          const {zone,x,y,cells} = draft;
-          clearDraft();
-          if (commitTouchPlacement(zone,x,y) && !reducedMotion()) {
-            cells.forEach(cell => cell.animate?.([
-              {filter:'brightness(1.6)',scale:'.84'}, {scale:'1.06',offset:.65}, {scale:'1'}
-            ], {duration:220,easing:'ease-out'}));
-          }
-        } else if (id === 'cancel') $('table-cancel').click();
-        else {
-          $(id + '-card-btn').click();
-          refreshDraft();
-        }
-      };
-      enableQuickTap(control);
-      actions.append(control);
-    }
-    app.append(actions);
-  }
   function clearDraft() {
     if (!draft) return;
     for (const c of draft.cells) c.removeAttribute('data-placement');
-    actions.hidden = true;
+    draft.zone.style.removeProperty('--piece-tint');
     draft = null;
   }
   function currentDraft() {
     return tablet && draft && draft.card === selectedCardElement && draft.card.isConnected &&
       draft.anchor.isConnected && draft.anchor.getClientRects().length && selectedShape && selectedColor;
   }
-  function positionActions() {
-    if (!draft || actions.hidden) return;
-    const frame = draft.anchor.closest('.table-zone-frame').getBoundingClientRect();
-    const rects = draft.cells.map(c => c.getBoundingClientRect());
-    const top = Math.min(...rects.map(r => r.top)), bottom = Math.max(...rects.map(r => r.bottom));
-    const left = Math.min(...rects.map(r => r.left)), right = Math.max(...rects.map(r => r.right));
-    if (bottom < frame.top || top > frame.bottom || right < frame.left || left > frame.right) return clearDraft();
-    const y = bottom + actions.offsetHeight + 20 <= innerHeight ? bottom + 10 : top - actions.offsetHeight - 10;
-    actions.style.top = Math.max(8,y) + 'px';
-    actions.style.left = Math.max(8,Math.min(innerWidth-actions.offsetWidth-8,(left+right-actions.offsetWidth)/2)) + 'px';
-  }
-  function previewAt(anchor, moving = false) {
+  function previewAt(anchor) {
     if (!anchor || !selectedCardElement || !selectedShape || !selectedColor) return clearDraft();
-    if (draft?.anchor === anchor && draft.shape === selectedShape && draft.moving === moving) return;
+    if (draft?.anchor === anchor && draft.shape === selectedShape && draft.card === selectedCardElement) return;
     clearDraft();
     const zone = anchor.closest('.zone');
     const bounds = getSolidShapeBounds(selectedShape);
@@ -104,6 +57,7 @@
     const y = Number(anchor.dataset.y) - Math.floor((bounds.minY + bounds.maxY)/2);
     const matches = selectedColor.name === 'multikleur' || selectedColor.name === zone.dataset.color;
     const valid = matches && canPlace(zone,x,y,selectedShape);
+    if (selectedColor.name !== 'multikleur') zone.style.setProperty('--piece-tint',selectedColor.code);
     const cells = [];
     selectedShape.forEach((row,j) => row.forEach((value,i) => {
       if (!value) return;
@@ -116,51 +70,30 @@
       anchor.dataset.placement = 'blocked';
       cells.push(anchor);
     }
-    draft = {anchor,zone,x,y,cells,moving,shape:selectedShape,card:selectedCardElement};
-    if (moving) return;
-    const place = actions.querySelector('.placement-place');
-    place.disabled = !valid;
-    const label = valid ? 'Plaats' : matches ? 'Past niet' : 'Andere kleur';
-    place.lastElementChild.textContent = label;
-    place.setAttribute('aria-label',label);
-    actions.hidden = false;
-    positionActions();
+    draft = {anchor,zone,x,y,cells,valid,shape:selectedShape,card:selectedCardElement};
   }
-  function refreshDraft() {
-    if (!draft) return;
-    if (!currentDraft()) return clearDraft();
-    if (draft.shape !== selectedShape) previewAt(draft.anchor,draft.moving);
-    else positionActions();
+  // Release only plays the visible footprint. Never search for a different
+  // destination when a finger leaves the grid or a move is invalid.
+  function finishPreview() {
+    if (!currentDraft() || draft.shape !== selectedShape) return clearDraft();
+    const {zone,x,y,cells,valid} = draft;
+    clearDraft();
+    if (!valid || !commitTouchPlacement(zone,x,y) || reducedMotion()) return;
+    cells.forEach(cell => cell.animate?.([
+      {filter:'brightness(1.2)',scale:'1.06'}, {scale:'.96',offset:.65}, {scale:'1'}
+    ], {duration:180,easing:'ease-out'}));
   }
   function dragPreview(x,y,lift) {
     // Bridge the 2px grid gutters. Fall back to the fingertip along the top edge.
     for (const [dx,dy] of [[0,-lift],[-2,-lift-2],[2,2-lift],[0,0]]) {
       const cell = document.elementFromPoint(x+dx,y+dy)?.closest('.table-zone-frame .cell');
       if (cell && !cell.matches('.void-cell,[data-disabled=true]')) {
-        previewAt(cell,true);
+        previewAt(cell);
         return true;
       }
     }
     clearDraft();
     return false;
-  }
-  function finishPreview(event) {
-    if (draft) return previewAt(draft.anchor);
-    // A loose drop on the coloured margin still gives the player a movable
-    // preview. Only search on release, never on every frame of a drag.
-    const {clientX:x,clientY:y} = event;
-    const frame = document.elementFromPoint(x,y)?.closest('.table-zone-frame');
-    if (!frame) return;
-    const box = frame.getBoundingClientRect();
-    let closest, distance = Infinity;
-    for (const cell of frame.querySelectorAll('.cell:not(.void-cell):not([data-disabled=true])')) {
-      const r = cell.getBoundingClientRect();
-      const cx = r.left + r.width/2, cy = r.top + r.height/2;
-      if (!r.width || cx < box.left || cx > box.right || cy < box.top || cy > box.bottom) continue;
-      const d = Math.hypot(x-cx,y-cy);
-      if (d < distance) { distance = d; closest = cell; }
-    }
-    previewAt(closest);
   }
   // Only filter the frames. Level rules still own zone visibility and scoring.
   let pair = null, picking = null;
@@ -235,13 +168,14 @@
     app.id = 'table-app';
     app.innerHTML = '<header id="table-header"><div id="table-brand"><span class="table-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>LOCUS<small>Een wereld in elke zet</small></span></div><div id="table-objective"></div><div id="table-tools"></div></header><aside id="table-status" aria-label="Score en bonussen"></aside><section id="table-world" aria-label="Speelwereld"><nav id="table-tabs" aria-label="Kies een kleurgebied"></nav><div id="table-stage"></div></section><aside id="table-hand" aria-label="Jouw hand"></aside>';
     document.body.append(app);
-    createActions();
     createViewControls();
-    // Use the same symbols in the hand and by the provisional piece.
-    for (const id of ['rotate','mirror']) {
+    for (const [id,path] of [
+      ['rotate','M20 10a8 8 0 1 0-2 8 M20 4v6h-6'],
+      ['mirror','M12 3v18 M8 5L2 18h6z M16 5l6 13h-6z']
+    ]) {
       const control = $(id+'-card-btn');
       control.title = control.getAttribute('aria-label');
-      control.append(actions.querySelector('.placement-'+id+' svg').cloneNode(true));
+      control.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`);
     }
     const help = button('Spelregels', '?', 'table-tool');
     help.onclick = () => showRulesModal();
@@ -293,7 +227,7 @@
       zone.style.setProperty('-webkit-overflow-scrolling', 'touch');
       zone.tabIndex = 0;
       zone.setAttribute('aria-label', `${name} speelveld. Gebruik de pijltjestoetsen om te verschuiven.`);
-      zone.addEventListener('scroll', () => { updateEdges(key); positionActions(); }, {passive: true});
+      zone.addEventListener('scroll', () => updateEdges(key), {passive: true});
       zone.addEventListener('keydown', e => {
         if (e.target !== zone || !e.key.startsWith('Arrow')) return;
         const map = {ArrowLeft:'left', ArrowRight:'right', ArrowUp:'top', ArrowDown:'bottom'};
@@ -393,10 +327,8 @@
       if (!enabled() || e.button !== 0 || e.target.closest('button,.zone-info-popover')) return;
       if (typeof draggedBlock !== 'undefined' && draggedBlock) return;
       if (gesture) return;
-      const adjusting = tablet && draft && e.target.closest('[data-placement]') && e.pointerType !== 'mouse';
-      const origin = adjusting && draft.anchor.getBoundingClientRect();
       suppressedUntil = 0;
-      gesture = {adjusting, origin, id:e.pointerId, x:e.clientX, y:e.clientY,
+      gesture = {id:e.pointerId, x:e.clientX, y:e.clientY,
         left:zone.scrollLeft, top:zone.scrollTop, moved:false,
         native:e.pointerType === 'touch' || e.pointerType === 'pen',
         tablet:document.body.classList.contains('table-tablet')};
@@ -404,10 +336,6 @@
       // without preventDefault: the browser must still be allowed to start a pan.
       e.stopImmediatePropagation();
     }, true);
-    const moveDraft = e => {
-      const {origin,x,y} = gesture;
-      dragPreview(origin.left + origin.width/2 + e.clientX-x, origin.top + origin.height/2 + e.clientY-y, 0);
-    };
     zone.addEventListener('pointermove', e => {
       if (!gesture || gesture.id !== e.pointerId) return;
       const dx = e.clientX - gesture.x, dy = e.clientY - gesture.y;
@@ -415,10 +343,6 @@
       if (!gesture.moved && Math.hypot(dx, dy) < threshold) return;
       gesture.moved = true;
       zone.dataset.dragScrolling = 'true';
-      if (gesture.adjusting) {
-        moveDraft(e);
-        return;
-      }
       if (gesture.native) return;
       zone.classList.add('table-panning');
       if (!zone.hasPointerCapture(e.pointerId)) zone.setPointerCapture(e.pointerId);
@@ -434,10 +358,6 @@
       const moved = gesture.moved || e.type === 'pointercancel' ||
         Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) >= threshold;
       if (moved) {
-        if (gesture.adjusting) {
-          if (e.type === 'pointercancel') clearDraft();
-          else { moveDraft(e); finishPreview(e); }
-        }
         suppressedUntil = performance.now() + 400;
         e.stopImmediatePropagation();
       } else if (typeof debugMode !== 'undefined' && debugMode) {
@@ -449,9 +369,10 @@
         // One tap, one placement: the compatibility click is suppressed below.
         suppressedUntil = performance.now() + 400;
         const cell = e.target.closest('.cell:not(.void-cell):not([data-disabled=true])');
-        if (gesture.adjusting) refreshDraft();
-        else if (tablet && selectedCardElement && !activeBonusPlacement) previewAt(cell);
-        else if (typeof handleTouchCellPlacement === 'function') handleTouchCellPlacement(e);
+        if (tablet && selectedCardElement && !activeBonusPlacement) {
+          previewAt(cell);
+          finishPreview();
+        } else if (typeof handleTouchCellPlacement === 'function') handleTouchCellPlacement(e);
         e.stopImmediatePropagation();
       }
       if (!gesture.native && zone.hasPointerCapture(e.pointerId)) zone.releasePointerCapture(e.pointerId);
@@ -502,9 +423,10 @@
     const width = viewport.clientWidth - (tablet ? 16 : 28);
     const height = viewport.clientHeight - (tablet ? 16 : key === 'green' ? 52 : boardPadding);
     const min = expanded ? 32 : world === 4 ? 27 : pair ? 26 : 22;
+    if (tablet && (!viewport.clientWidth || !viewport.clientHeight)) return min;
     const size = fit => {
       // Only trade a few pixels for a complete map. If scrolling is still
-      // needed, retain the larger targets. Blue always keeps its full pitch.
+      // needed, retain the larger targets. The long path and square board are fitted separately.
       const wholeMap = tablet && min === 22 && key !== 'blue' && fit >= 19;
       return Math.max(wholeMap ? 19 : min, Math.min(36, Math.floor(fit)));
     };
@@ -531,6 +453,15 @@
       return world === 1 || tablet ? fit : Math.max(27, fit);
     }
     const cols = Number(grid.dataset.cols) || 10, rows = Number(grid.dataset.rows) || 10;
+    if (tablet && key === 'purple') {
+      // Keep every outer square inside the frame, including in Duo.
+      const fit = Math.floor(Math.min((width+2)/cols,(height+2)/rows))-2;
+      if (fit >= 20) return Math.min(36,fit);
+      return Math.max(1,Math.min(19,Math.floor(Math.min((width+1)/cols,(height+1)/rows))-1));
+    }
+    if (tablet && key === 'blue' && !pair && !expanded && world !== 4) {
+      return Math.max(14,Math.min(36,Math.floor((width+2)/cols)-2));
+    }
     // Each regular track has a 2px gap except after the final cell. Blue
     // starts at the bottom of a long path, so only its width constrains it.
     return size(Math.min((width+2)/cols, key === 'blue' ? Infinity : (height+2)/rows) - 2);
@@ -720,8 +651,11 @@
     }
     if (tablet) {
       const cols = Number($('blue-grid')?.dataset.cols) || 10;
-      // Give the blue path its full width where possible, including gaps and insets.
-      setStyleIfChanged($('board').style, '--blue-track', (cols * 24 + 16) + 'px');
+      // Balance the square board against the full-height path. Reserve
+      // enough room for the larger purple maps without squeezing green.
+      const purpleCols = Number($('purple-grid')?.dataset.cols) || 9;
+      setStyleIfChanged($('board').style, '--blue-track', (cols * 21 + 16) + 'px');
+      setStyleIfChanged($('board').style, '--purple-track', (purpleCols * 19 + 17) + 'px');
     }
     const reference = frames.get('purple');
     const referenceGrid = reference.zone.querySelector('.grid');
@@ -771,7 +705,7 @@
       const cellSize = cell + 'px';
       setStyleIfChanged(zone.style, '--cell-size', cellSize);
       setStyleIfChanged(zone.style, '--table-cell-size', cellSize);
-      setStyleIfChanged(zone.style, '--board-grid-gap', '2px');
+      setStyleIfChanged(zone.style, '--board-grid-gap', tablet && key === 'purple' && cell < 20 ? '1px' : '2px');
       const generation = zone.querySelector('.cell');
       // A score, card, or focus change does not alter the grid. Resize its
       // thousands of cells only for a new board or an actual size change.
@@ -818,7 +752,7 @@
       }
       updateEdges(key);
     }
-    refreshDraft();
+    if (draft && !currentDraft()) clearDraft();
     fitCards();
     $('table-cancel').disabled = !(document.querySelector('#card-options .selected') ||
       (typeof activeBonusPlacement !== 'undefined' && activeBonusPlacement) ||
