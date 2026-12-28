@@ -12121,9 +12121,9 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 
 	</style>
 	<link rel="stylesheet" href="responsive.css?v=20260914-final1">
-	<link rel="stylesheet" href="world-table.css?v=20261228-1">
+	<link rel="stylesheet" href="world-table.css?v=20261228-2">
 	<link rel="stylesheet" href="world4-citadel.css?v=20261220-1">
-	<script src="world-table.js?v=20261228-1"></script>
+	<script src="world-table.js?v=20261228-2"></script>
 	<script src="world4-citadel.js?v=20261220-1"></script>
 	<script src="world4-polish.js?v=20261220-1"></script>
 	<script>
@@ -32794,6 +32794,7 @@ function showFloatingPreview(shape, color, options = {}) {
 
 		const getZoneKey = (zoneEl) => {
 			if (!zoneEl) return null;
+			if (zoneEl.matches('.table-zone-frame')) zoneEl = zoneEl.querySelector(':scope > .zone');
 			if (zoneEl.id === 'purple-zone') return 'paars';
 			if (zoneEl.id === 'yellow-zone') return 'geel';
 			if (zoneEl.id === 'green-zone') return 'groen';
@@ -32803,7 +32804,7 @@ function showFloatingPreview(shape, color, options = {}) {
 		};
 
 		const closeAll = () => {
-			document.querySelectorAll('.zone[data-info-open="true"]').forEach(zone => {
+			document.querySelectorAll('[data-info-open="true"]').forEach(zone => {
 				zone.dataset.infoOpen = 'false';
 				const btn = zone.querySelector('.zone-info-btn');
 				const pop = zone.querySelector('.zone-info-popover');
@@ -32820,7 +32821,7 @@ function showFloatingPreview(shape, color, options = {}) {
 			let html = WORLD_INFO[world]?.[key] || WORLD_INFO[1]?.[key] || '';
 			// Red: show deterministic per-subgrid points only inside the info popover.
 			try {
-				if (key === 'rood' && zone.id === 'red-zone') {
+				if (key === 'rood' && (zone.id === 'red-zone' || zone.dataset.zone === 'red')) {
 					const ids = ['red-grid1','red-grid2','red-grid3','red-grid4','red-grid5','red-grid6'];
 					const tierNames = ['klein', 'midden', 'groot', 'mega', 'mega', 'mega'];
 					const lines = [];
@@ -32846,7 +32847,7 @@ function showFloatingPreview(shape, color, options = {}) {
 
 		const maybeCloseZoneInfo = (zone, relatedTarget) => {
 			if (!zone) return;
-			if (relatedTarget && (relatedTarget.closest('.zone-info-popover') || relatedTarget.closest('.zone') === zone)) return;
+			if (relatedTarget && (relatedTarget.closest('.zone-info-popover') || relatedTarget.closest('.zone,.table-zone-frame') === zone)) return;
 			zone.dataset.infoOpen = 'false';
 			const btn = zone.querySelector('.zone-info-btn');
 			const pop = zone.querySelector('.zone-info-popover');
@@ -32857,7 +32858,7 @@ function showFloatingPreview(shape, color, options = {}) {
 		document.addEventListener('mouseover', (event) => {
 			const btn = event.target.closest('.zone-info-btn');
 			if (!btn) return;
-			const zone = btn.closest('.zone');
+			const zone = btn.closest('.zone,.table-zone-frame');
 			if (!zone) return;
 			closeAll();
 			openZoneInfo(zone, btn);
@@ -32866,7 +32867,7 @@ function showFloatingPreview(shape, color, options = {}) {
 		document.addEventListener('mouseout', (event) => {
 			const btn = event.target.closest('.zone-info-btn');
 			if (!btn) return;
-			const zone = btn.closest('.zone');
+			const zone = btn.closest('.zone,.table-zone-frame');
 			if (!zone) return;
 			maybeCloseZoneInfo(zone, event.relatedTarget);
 		}, true);
@@ -32874,18 +32875,18 @@ function showFloatingPreview(shape, color, options = {}) {
 		// If the pointer entered the popover and then leaves it (or leaves the zone entirely),
 		// the button won't receive mouseout again. Close based on leaving the whole zone.
 		document.addEventListener('mouseout', (event) => {
-			const zone = event.target.closest('.zone');
+			const zone = event.target.closest('.zone,.table-zone-frame');
 			if (!zone) return;
 			if (zone.dataset.infoOpen !== 'true') return;
 			const toEl = event.relatedTarget;
-			if (toEl && (toEl.closest('.zone') === zone || toEl.closest('.zone-info-popover'))) return;
+			if (toEl && (toEl.closest('.zone,.table-zone-frame') === zone || toEl.closest('.zone-info-popover'))) return;
 			maybeCloseZoneInfo(zone, toEl);
 		}, true);
 
 		document.addEventListener('focusin', (event) => {
 			const btn = event.target.closest('.zone-info-btn');
 			if (!btn) return;
-			const zone = btn.closest('.zone');
+			const zone = btn.closest('.zone,.table-zone-frame');
 			if (!zone) return;
 			closeAll();
 			openZoneInfo(zone, btn);
@@ -32894,13 +32895,13 @@ function showFloatingPreview(shape, color, options = {}) {
 		document.addEventListener('focusout', (event) => {
 			const btn = event.target.closest('.zone-info-btn');
 			if (!btn) return;
-			const zone = btn.closest('.zone');
+			const zone = btn.closest('.zone,.table-zone-frame');
 			if (!zone) return;
 			maybeCloseZoneInfo(zone, event.relatedTarget);
 		}, true);
 
 		document.addEventListener('pointerdown', (event) => {
-			if (event.target.closest('.zone') || event.target.closest('.zone-info-popover')) return;
+			if (event.target.closest('.zone,.table-zone-frame') || event.target.closest('.zone-info-popover')) return;
 			closeAll();
 		}, true);
 

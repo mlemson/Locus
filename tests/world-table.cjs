@@ -62,6 +62,10 @@ async function testTabletViews(width,height) {
   assert.equal(await fields.count(),5);
   await page.waitForTimeout(500);
   await shot('all');
+  const help=page.locator('[data-zone=blue].table-zone-frame > .zone-info-btn');
+  await help.tap();
+  assert.equal(await help.getAttribute('aria-expanded'),'true');
+  await all.tap();
   const controls=await page.locator('#card-action-buttons').boundingBox();
   const hand=await page.locator('#card-options').boundingBox();
   assert.ok(controls.x+controls.width<=width+1 && controls.y+controls.height<=height+1);
@@ -120,6 +124,11 @@ async function testTabletPlacement(width,height) {
   assert.ok(await place.isVisible() && await place.isDisabled(),'wrong colour cannot be confirmed');
   await cell(3,4).tap();
   assert.ok(await place.isEnabled());
+  for(const id of ['rotate','mirror']) {
+    const control=page.locator('.placement-'+id);
+    assert.ok(!(await control.locator('span').isVisible()));
+    assert.equal((await control.boundingBox()).width,46);
+  }
   const shape=()=>page.evaluate(()=>selectedShape);
   await page.locator('.placement-rotate').tap();
   assert.deepEqual(await shape(),[[1,1],[1,0]]);
@@ -224,7 +233,8 @@ async function testTabletPlacement(width,height) {
       if (height>width && width>=700) {
         assert.ok(tabletLayout.statusScroll<=1,`portrait status overflow ${width}: ${tabletLayout.statusScroll}`);
         assert.ok(tabletLayout.bonusScroll<=1,`portrait bonus overflow ${width}: ${tabletLayout.bonusScroll}`);
-        assert.ok(tabletLayout.cardWidths.every(w=>w<=133),`portrait cards stay compact ${width}: ${tabletLayout.cardWidths}`);
+        if (touch) assert.equal(tabletLayout.cardCols,tabletLayout.cardWidths.length,'single row of cards');
+        else assert.ok(tabletLayout.cardWidths.every(w=>w<=133),`portrait cards stay compact ${width}: ${tabletLayout.cardWidths}`);
       }
       if (width>height && width<=1700 && Math.min(width,height)>=600) {
         assert.ok(tabletLayout.handX>width*.72,`landscape hand stays in right rail ${width}: ${tabletLayout.handX}`);
@@ -244,7 +254,27 @@ async function testTabletPlacement(width,height) {
       assert.ok(Math.abs(drag-cell)<.1, 'drag matches '+color+' at '+width+'px: '+drag+'/'+cell);
       cellWidths.push(cell);
     }
-    if (layout.frameCount===1 || touch) assert.ok(cellWidths.every(w=>w>=22),'touch cells: '+cellWidths);
+    if (layout.frameCount===1) assert.ok(cellWidths.every(w=>w>=22),'phone cells: '+cellWidths);
+    else if (touch) {
+      assert.ok(cellWidths.every(w=>w>=19) && cellWidths[4]>=22,'tablet cells: '+cellWidths);
+      const issues=await page.evaluate(()=>{
+        const issues=[];
+        const box=id=>document.getElementById(id).getBoundingClientRect();
+        const b=box('board'),z=box('blue-zone'),g=box('blue-grid');
+        if (b.width*b.height<innerWidth*innerHeight*.62) issues.push('small board');
+        if (Math.abs(z.left+z.right-g.left-g.right)>2 || g.width>z.width) issues.push('blue track alignment');
+        for(const id of ['rotate-card-btn','mirror-card-btn','undo-inline-btn','deck-preview']){
+          const el=document.getElementById(id),r=box(id);
+          if(Math.abs(r.width-r.height)>1 || r.width<44 || r.width>48) issues.push(id+' size');
+          if(id.includes('card-btn') && (getComputedStyle(el,'::after').display!=='none' ||
+            !el.getAttribute('aria-label') || !el.querySelector('svg')?.getClientRects().length)) issues.push(id+' icon');
+        }
+        const options=box('card-options'), actions=box('card-action-buttons');
+        if(innerHeight>innerWidth && (Math.abs(options.top-actions.top)>1 || Math.abs(options.bottom-actions.bottom)>1)) issues.push('hand misalignment');
+        return issues;
+      });
+      assert.deepEqual(issues,[],'tablet geometry '+width+'x'+height);
+    }
     else assert.ok(cellWidths.every(w=>Math.abs(w-cellWidths[0])<.1),'shared table size: '+cellWidths);
     const markers=await page.evaluate(()=>{
       const zone=document.getElementById('green-zone');

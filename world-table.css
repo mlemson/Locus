@@ -934,10 +934,6 @@ body.table-phone #card-options.last-chance-hand::after { grid-column:2/-1; }
 .table-zoom, #table-placement[hidden] { display:none !important; }
 body.table-tablet #table-app#table-app {
   & #board[data-expanded] .table-zone-frame { grid-area:1 / 1 / -1 / -1 !important; }
-  & .table-zone-label {
-    top:0; left:0; height:44px; padding:0 10px; gap:6px; z-index:21;
-    color:#14283d !important; text-shadow:none; letter-spacing:.08em;
-  }
   & .table-zone-label::after { content:'⤢'; font:20px/1 sans-serif; }
   & #board[data-expanded] .table-zone-label::after { content:'‹  Overzicht'; font:600 12px sans-serif; text-transform:none; }
   & .table-zoom {
@@ -945,13 +941,6 @@ body.table-tablet #table-app#table-app {
     display:block !important; border:0; background:transparent; touch-action:manipulation;
   }
   & #board[data-expanded] .table-zoom { width:182px; }
-  & .table-zone-label::before {
-    content:''; position:absolute; inset:5px 0 5px 4px; background:color-mix(in srgb,var(--zone-tint) 78%,white);
-    border-radius:11px; box-shadow:inset 0 1px #fff6,0 2px 6px #1024311c; z-index:-1;
-  }
-  & .table-edge { pointer-events:none; opacity:.65; width:28px; height:28px; font-size:22px; }
-  & :is(.table-edge-left,.table-edge-right) { top:calc(50% - 14px); }
-  & :is(.table-edge-top,.table-edge-bottom) { left:calc(50% - 14px); }
   & #card-options .card-option { touch-action:none !important; }
   & .table-zone-frame .cell[data-placement] {
     touch-action:none !important; outline:2px solid #fff !important; outline-offset:-2px !important;
@@ -966,8 +955,6 @@ body.table-tablet #table-app#table-app {
   & :is(#rotate-card-btn,#mirror-card-btn,#new-cards-btn)::after {
     position:static !important; transform:none !important; line-height:1 !important; width:auto !important;
   }
-  & #rotate-card-btn::after { content:'Draai'; }
-  & #mirror-card-btn::after { content:'Spiegel'; }
 }
 body.table-tablet.dragging #table-app#table-app .table-zoom { pointer-events:none; }
 #table-placement {
@@ -984,13 +971,6 @@ body.table-tablet.dragging #table-app#table-app .table-zoom { pointer-events:non
   & .placement-place:disabled svg { display:none; }
   & button:active { background:#40627d; color:white; }
 }
-@media (orientation:landscape) and (min-height:600px) {
-  body.table-tablet #table-app#table-app #bonus-zone { padding-inline:8px !important; }
-  body.table-tablet #table-app#table-app #bonus-inventory {
-    display:grid !important; grid-template-columns:repeat(2,44px) !important; gap:6px !important;
-  }
-}
-
 /* The tablet keeps the colour switcher available in every board view. */
 body.table-ui.table-tablet #table-app#table-app {
   & #table-tabs {
@@ -1011,7 +991,6 @@ body.table-ui.table-tablet #table-app#table-app {
     padding:3px 5px; border-radius:6px; background:#06162930;
   }
   & #table-tabs button[aria-pressed=true] .table-tab-score { background:#fff5; }
-  & #table-stage { padding-top:8px; }
   & #board[data-table-citadel] {
     grid-template-areas:var(--citadel-areas) !important;
     grid-template-columns:var(--citadel-columns) !important;
@@ -1029,4 +1008,192 @@ body.table-ui.table-tablet #table-app#table-app {
     & #table-tabs button { flex-direction:column; gap:2px; font-size:11px; }
     & #table-tabs .table-tab-score { padding:1px 5px; }
   }
+}
+
+/* Tablet workspace. The tabs already show the five scores. Keep the total and
+   coins in the header, leaving a single rail for the hand and bonuses. */
+:is(#rotate-card-btn,#mirror-card-btn) > svg { display:none; }
+@media screen {
+body.table-ui.table-tablet #table-app#table-app {
+  --rail:164px;
+  --pad:clamp(8px,1vw,14px);
+  --control:46px;
+  grid-template-areas:'header header' 'world hand' 'world status';
+  grid-template-columns:minmax(0,1fr) var(--rail);
+  grid-template-rows:auto minmax(0,1fr) auto;
+  padding:max(var(--pad),env(safe-area-inset-top)) max(var(--pad),env(safe-area-inset-right)) max(var(--pad),env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left));
+  gap:9px;
+  & #table-header { padding:0; gap:9px; border:none; min-height:46px; }
+  & #table-brand { font-size:18px; letter-spacing:.18em; min-width:0; }
+  & #table-brand small, & #table-status .table-score-details,
+  & :is(#gold-zone,#scoreboard,#card-choice-zone,#bonus-zone) h2, & #scoreboard .score-row,
+  & #turn-counter-inline { display:none !important; }
+  & #table-tools { order:5; gap:6px; }
+  & #objective-zone { padding:1px 3px !important; }
+  & #objective-current { font-size:13px !important; line-height:1.28 !important; text-wrap:balance; }
+  & #table-header :is(#gold-zone,#scoreboard) {
+    position:static !important; display:grid !important; margin:0 !important;
+    flex:none; width:auto !important; height:44px !important; align-items:center;
+    padding:0 10px !important; grid-template-rows:1fr !important;
+    border-radius:12px !important; box-shadow:none !important;
+  }
+  & #table-header #gold-zone {
+    grid-template-columns:auto 44px !important; gap:6px !important; padding-right:0 !important;
+  }
+  & #gold-zone::before, & #buy-placement-container { grid-row:1 !important; }
+  & #gold-zone::before { font-size:17px !important; white-space:nowrap; }
+  & #scoreboard .score-total {
+    min-height:0 !important; background:none !important; box-shadow:none !important;
+    display:flex !important; flex-direction:row; align-items:center; gap:7px;
+    margin:0 !important; padding:0 !important; height:auto !important; border:0 !important;
+  }
+  & .score-total .label { font-size:10px !important; letter-spacing:.08em; color:#b9cede; }
+  & .total-score { font-size:20px !important; font-variant-numeric:tabular-nums; }
+  & #table-stage { padding:0; }
+  & #table-stage::before { display:none; }
+  & #table-tabs { padding-bottom:8px; }
+  & #board { gap:9px !important; }
+  & #board[data-visible-zones="5"]:not([data-duo],[data-table-citadel]) {
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr) clamp(22%,var(--blue-track),35%) !important;
+  }
+  & .table-zone-frame { border-radius:15px; }
+  & .table-zone-frame > .zone {
+    inset:34px 0 0 !important; height:calc(100% - 34px) !important;
+    padding:8px !important; box-shadow:none !important;
+  }
+  & .table-zone-frame::after { top:34px; }
+  & .table-zone-frame .table-zone-label {
+    inset:0 auto auto 0; height:34px; padding:0 11px; gap:7px; color:#112339 !important;
+    font:750 11px/1 system-ui; letter-spacing:.09em;
+  }
+  & .table-zone-score { display:none; }
+  & .table-zone-label::after { font-size:17px; }
+  & .table-zone-frame .table-zoom { height:36px; width:calc(100% - 40px); }
+  & #board .table-zone-frame > .zone-info-btn {
+    width:34px !important; height:34px !important; top:0 !important; right:1px !important;
+    font:700 13px/1 Georgia,serif !important; background:radial-gradient(circle,#1123391c 10px,transparent 11px) !important;
+    border:none !important; box-shadow:none !important;
+  }
+  & .table-zone-frame[data-info-open=true] > .zone-info-popover {
+    opacity:1; visibility:visible; pointer-events:auto; max-height:calc(100% - 42px); overflow:auto;
+  }
+  & .table-edge {
+    width:22px; height:22px; border-radius:8px; font-size:0;
+    pointer-events:none; background:#10273cc9; box-shadow:0 1px 5px #0f233522;
+  }
+  & .table-edge::before {
+    content:''; width:6px; height:6px; border:solid white; border-width:0 2px 2px 0;
+    transform:rotate(var(--angle));
+  }
+  & .table-edge-top { top:36px; --angle:-135deg; }
+  & .table-edge-bottom { bottom:2px; --angle:45deg; }
+  & .table-edge-left { left:2px; --angle:135deg; }
+  & .table-edge-right { right:2px; --angle:-45deg; }
+  & :is(.table-edge-top,.table-edge-bottom) { left:calc(50% - 11px); }
+  & :is(.table-edge-left,.table-edge-right) { top:calc(50% + 6px); }
+  & .table-zone-frame::after { opacity:.64; }
+  & #table-hand, & #table-status {
+    position:static !important; width:100% !important; height:auto !important;
+    min-height:0 !important; max-height:none !important; padding:0 !important;
+    display:flex !important; flex-direction:column; gap:0; overflow:auto !important;
+  }
+  & #table-status #bonus-zone, & #table-hand #card-choice-zone {
+    padding:7px !important; display:flex !important; align-items:stretch;
+    width:100% !important; min-height:100% !important; margin:0 !important; border-radius:15px !important;
+  }
+  & #table-status #bonus-zone { justify-content:center; align-items:center; }
+  & #table-status #bonus-inventory {
+    display:flex !important; flex-flow:row wrap !important; gap:5px !important;
+    max-width:calc(3 * var(--control) + 10px); width:100%; align-content:center; justify-content:center !important;
+    margin:auto !important; overflow:visible !important;
+  }
+  & #table-status #bonus-inventory .bonus-badge {
+    flex:0 0 var(--control) !important; height:var(--control) !important; width:var(--control) !important;
+    max-width:none !important; margin:0 !important; border-radius:10px !important;
+  }
+  & #table-hand #card-controls {
+    display:grid !important; grid-template-rows:minmax(0,1fr) auto;
+    grid-template-columns:minmax(0,1fr) !important; gap:8px !important; flex:1;
+    align-items:stretch !important; min-height:0;
+  }
+  & #table-hand #card-options {
+    grid-template-columns:minmax(0,1fr) !important; grid-auto-rows:minmax(44px,1fr);
+    gap:6px !important; padding:0 !important; align-content:stretch !important;
+  }
+  & #table-hand #card-options .card-option {
+    height:100% !important; min-height:0 !important; max-width:none !important; padding:4px !important;
+    border-radius:11px !important; gap:4px !important;
+  }
+  & #table-hand #card-options:has(> :nth-child(5)) {
+    overflow-y:auto !important;
+  }
+  & #table-hand #card-action-buttons {
+    grid-template-columns:repeat(3,var(--control)) !important; gap:5px !important;
+    align-content:center; justify-content:center;
+  }
+  & #table-hand #card-action-buttons > :is(button,#deck-preview) {
+    height:var(--control) !important; margin:0 !important;
+    padding:0 !important; flex-direction:row; gap:5px; line-height:1 !important;
+  }
+  & #table-hand #new-cards-btn { grid-column:1/3 !important; grid-row:1; }
+  & #table-hand #new-cards-btn::before { display:none !important; }
+  & #table-hand #new-cards-btn::after { margin:0 !important; font:650 11px/1.1 system-ui; white-space:normal; }
+  & #table-hand #deck-preview {
+    display:flex !important; align-items:center; justify-content:center;
+    grid-column:3 !important; grid-row:1; font-variant-numeric:tabular-nums;
+  }
+  & #table-hand #deck-preview .deck-count {
+    display:grid !important; place-content:center; position:static !important;
+    min-width:0 !important; min-height:0 !important; width:21px !important; height:25px !important; font:700 12px system-ui;
+    transform:none !important; margin:0 !important; padding:0 !important;
+    border:1px solid #a6c4df; box-shadow:3px -3px 0 -1px #253d53,3px -3px #8aa8c3;
+    background:none !important; border-radius:4px !important;
+  }
+  & #table-hand #deck-preview::before, & #table-hand #deck-preview::after, & #table-hand .deck-count::before,
+  & :is(#rotate-card-btn,#mirror-card-btn)::before, & :is(#rotate-card-btn,#mirror-card-btn)::after {
+    display:none !important; content:none !important;
+  }
+  & :is(#rotate-card-btn,#mirror-card-btn) > svg {
+    display:block; width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:2;
+    stroke-linecap:round; stroke-linejoin:round;
+  }
+  & #undo-inline-btn:not(.is-cancel-mode) { font-family:Arial,sans-serif !important; font-size:0 !important; }
+  & #undo-inline-btn:not(.is-cancel-mode)::before { content:'↶'; font:26px/1 system-ui; }
+  @media (orientation:portrait) {
+    grid-template-columns:var(--rail) minmax(0,1fr);
+    grid-template-areas:'header header' 'world world' 'status hand';
+    & #table-hand #card-options .card-option { max-height:100% !important; }
+    & #card-options.last-chance-hand::after { grid-column:auto; }
+    grid-template-rows:auto minmax(0,1fr) calc(2 * var(--control) + 21px);
+    & #table-hand #card-controls {
+      grid-template-columns:minmax(0,1fr) auto !important; grid-template-rows:1fr;
+    }
+    & #table-hand #card-options, & #table-hand #card-options:has(> :nth-child(4)) {
+      grid-template-columns:none !important; grid-template-rows:minmax(0,1fr);
+      grid-auto-columns:minmax(48px,1fr); grid-auto-flow:column !important;
+      justify-content:stretch !important;
+    }
+  }
+  @media (max-width:599px) and (orientation:portrait) {
+    grid-template-areas:'header header' 'world world' 'hand hand' 'status status';
+    grid-template-rows:auto minmax(0,1fr) 104px 56px;
+    & #table-status #bonus-inventory { max-width:none; }
+  }
+  @media (max-width:740px), (max-height:640px) {
+    --rail:154px;
+    --control:44px;
+    gap:6px;
+    & #table-header { gap:5px; }
+    & #table-brand { display:none; }
+    & #objective-current { font-size:12px !important; }
+    & #table-hand #card-choice-zone, & #table-status #bonus-zone { padding:5px !important; }
+    & #table-hand #card-action-buttons, & #table-status #bonus-inventory { gap:4px !important; }
+  }
+}
+body.table-tablet #table-placement {
+  gap:4px; padding:5px; border-radius:15px;
+  & button { width:46px; height:46px; border-radius:10px; }
+  & button:not(.placement-place) span { display:none; }
+  & .placement-place { width:84px; display:flex; align-items:center; justify-content:center; gap:4px; }
+}
 }

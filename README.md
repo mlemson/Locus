@@ -4,13 +4,14 @@ De vijf kleurgebieden vormen één rustig speelbord op een donkerblauwe tafel.
 De bestaande spelregels, levels, kaarten, punten, munten en bonussen blijven
 in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
 
-[Alle kleuren](docs/tablet-alle.png) · [Duo](docs/tablet-duo.png) · [Eén veld liggend](docs/tablet-liggend.png) · [Eén veld staand](docs/tablet-staand.png)
+[Alle kleuren staand](docs/tablet-overzicht-staand.png) · [Alle kleuren liggend](docs/tablet-alle.png) · [Duo](docs/tablet-duo.png) · [Zet aanpassen staand](docs/tablet-staand.png) · [Zet aanpassen liggend](docs/tablet-liggend.png)
 
 ## Indeling en bediening
 
 - Desktop: compacte score links, speelwereld centraal en hand rechts.
-- Op een tablet staan de hand en score naast het bord in liggende stand en
-  eronder in staande stand. De balk boven het bord laat je kiezen hoeveel
+- Op een tablet staan je totaalscore en munten bovenaan. De kaarten, knoppen
+  en bonussen staan rechts van het bord in liggende stand en in een balk
+  onderaan in staande stand. De balk boven het bord laat je kiezen hoeveel
   velden je tegelijk ziet. **Alle** toont alle beschikbare kleuren. Tik op
   **Duo** en daarna op twee kleuren om ze te combineren. Tik nogmaals op
   **Duo** tijdens het kiezen om de keuze af te breken. Tik rechtstreeks op
@@ -18,9 +19,10 @@ in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
   Bij een nieuw bord begin je weer met alle beschikbare velden.
 - Sleep op de tablet een handkaart naar het bord of tik eerst de kaart en
   daarna een vakje aan. De gemarkeerde vorm is een voorbeeld. Versleep die
-  vorm of tik een ander vakje aan. Met **Draai** en **Spiegel** pas je de vorm
-  aan. Strepen geven aan dat de zet niet kan. Alleen **Plaats** speelt de kaart.
-  Met **Annuleer** vervalt de selectie. Bonusblokjes behouden hun eigen bediening.
+  vorm of tik een ander vakje aan. Tik op de ronde pijl om te draaien of op
+  de twee driehoekjes om te spiegelen. Strepen geven aan dat de zet niet kan.
+  Alleen **Plaats** speelt de kaart. Tik op het kruisje om te annuleren.
+  Bonusblokjes behouden hun eigen bediening.
 - Telefoon: één kleurgebied tegelijk, kleurknoppen boven het bord, hand en status
   binnen handbereik. Liggend staan hand en status naast het bord.
 - Grote kaarten verschuiven met één vinger, muissleep, trackpad, muiswiel of
@@ -31,15 +33,16 @@ in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
   een selectie. Undo draait de laatste plaatsing terug.
 - Het menu biedt de klassieke weergave. De wissel hergebruikt het bestaande bord.
 
-Het subtiele perspectief zit in de decoratieve achtergrond van het complete
-speelveld: 97% breed bovenaan, 100% onderaan (98,5% op telefoon). De klikbare grids
-blijven vlak, zodat hun coördinaten en hitboxes niet vervormen.
+Op de tablet volgen de randen van de kleurgebieden het rechte raster.
+Op desktop en telefoon heeft alleen de achtergrond een subtiel perspectief.
 
 ## Correcties celmaat en uitlijning
 
 Op desktop delen de kleurgebieden één celmaat. Op telefoon en tablet krijgt
-elk veld een eigen maat, minimaal 22 px (27 px in de Citadel). Op de tablet
-zijn de vakjes in een vergroot veld 32 tot 36 px. Bij groen telt alleen het speelbare deel.
+elk veld een eigen maat, doorgaans minimaal 22 px (27 px in de Citadel).
+In **Alle** kan een tablet 19 tot 21 px gebruiken als het hele kleurgebied
+daardoor past. Blauw behoudt minimaal 22 px. In **Duo** zijn de vakjes minimaal
+26 px en in een vergroot veld 32 tot 36 px. Bij groen telt alleen het speelbare deel.
 Sleepblokken gebruiken diezelfde maat. Groene startcellen behouden hun donkere
 rand; eindcellen hebben weer een herkenbare donkergroene vulling. Symbolen en
 portalen staan in het midden en muntjes schalen mee (58% van de celbreedte).

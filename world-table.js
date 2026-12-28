@@ -237,6 +237,12 @@
     document.body.append(app);
     createActions();
     createViewControls();
+    // Use the same symbols in the hand and by the provisional piece.
+    for (const id of ['rotate','mirror']) {
+      const control = $(id+'-card-btn');
+      control.title = control.getAttribute('aria-label');
+      control.append(actions.querySelector('.placement-'+id+' svg').cloneNode(true));
+    }
     const help = button('Spelregels', '?', 'table-tool');
     help.onclick = () => showRulesModal();
     $('table-tools').append(help);
@@ -313,7 +319,8 @@
         e.preventDefault(); e.stopPropagation(); focus(zone);
       });
       $('table-tabs').append(tab);
-      frames.set(key, {frame, zone, cues, tab, zoom, name, generation: null});
+      const info = [...zone.querySelectorAll(':scope > .zone-info-btn, :scope > .zone-info-popover')];
+      frames.set(key, {frame, zone, cues, tab, zoom, name, info, generation: null});
       new ResizeObserver(schedule).observe(zone);
       new MutationObserver(records => {
         if (records.some(record => [...record.addedNodes].some(node =>
@@ -479,7 +486,9 @@
   function fitCards() {
     document.querySelectorAll('#card-options .card-option').forEach(card => {
       const cols = Number(card.dataset.shapeCols) || 3, rows = Number(card.dataset.shapeRows) || 4;
-      const size = Math.max(7, Math.min(22, (card.clientWidth - 24) / cols, (card.clientHeight - 30) / rows));
+      const insetX = tablet ? 12 : 24;
+      const insetY = tablet ? 16 : 30;
+      const size = Math.max(tablet ? 6 : 7, Math.min(22, (card.clientWidth - insetX) / cols, (card.clientHeight - insetY) / rows));
       card.style.setProperty('--preview-cell', `${size}px`);
       const pattern = card.querySelector('.card-pattern');
       if (pattern) {
@@ -490,10 +499,15 @@
   }
   // Fit each touch zone independently, keeping a readable minimum on large maps.
   function fitCellSize(key, zone, viewport, world, boardPadding) {
-    const width = viewport.clientWidth - 28;
-    const height = viewport.clientHeight - (key === 'green' ? 52 : boardPadding);
+    const width = viewport.clientWidth - (tablet ? 16 : 28);
+    const height = viewport.clientHeight - (tablet ? 16 : key === 'green' ? 52 : boardPadding);
     const min = expanded ? 32 : world === 4 ? 27 : pair ? 26 : 22;
-    const size = fit => Math.max(min, Math.min(36, Math.floor(fit)));
+    const size = fit => {
+      // Only trade a few pixels for a complete map. If scrolling is still
+      // needed, retain the larger targets. Blue always keeps its full pitch.
+      const wholeMap = tablet && min === 22 && key !== 'blue' && fit >= 19;
+      return Math.max(wholeMap ? 19 : min, Math.min(36, Math.floor(fit)));
+    };
     if (key === 'red') {
       // The four root maps form two tracks in each direction, with a 14px gutter.
       const cols = [0,0], rows = [];
@@ -574,6 +588,24 @@
     const anchorCells = bottomBold.length ? bottomBold : bottomRowCells;
     zone.scrollTop = zone.scrollHeight;
     const maxLeft = Math.max(0, zone.scrollWidth - zone.clientWidth);
+    if (!maxLeft) return;
+    if (tablet) {
+      // A winding path may start at one edge. Centre the playable span of
+      // the opening viewport, while keeping the starting cells reachable.
+      const bounds = zone.getBoundingClientRect();
+      const rows = allCells.map(c => c.getBoundingClientRect())
+        .filter(r => r.bottom > bounds.top && r.top < bounds.bottom);
+      if (rows.length) {
+        const left = Math.min(...rows.map(r => r.left));
+        const right = Math.max(...rows.map(r => r.right));
+        const start = bottomRowCells.map(c => c.getBoundingClientRect());
+        const min = Math.max(...start.map(r => r.right)) - bounds.right + 8;
+        const max = Math.min(...start.map(r => r.left)) - bounds.left - 8;
+        const center = (left + right - bounds.left - bounds.right) / 2;
+        zone.scrollLeft += min <= max ? Math.max(min, Math.min(center,max)) : center;
+      }
+      return;
+    }
     if (!anchorCells.length) {
       zone.scrollLeft = maxLeft > 0 ? Math.round(maxLeft / 2) : 0;
       return;
@@ -581,7 +613,7 @@
     const centers = anchorCells.map(c => c.offsetLeft + c.offsetWidth / 2);
     const minC = Math.min(...centers);
     const maxC = Math.max(...centers);
-    const desiredLeft = (phone || tablet ? grid.offsetLeft : 0) + ((minC + maxC) / 2) - (zone.clientWidth / 2);
+    const desiredLeft = (phone ? grid.offsetLeft : 0) + ((minC + maxC) / 2) - (zone.clientWidth / 2);
     zone.scrollLeft = Math.max(0, Math.min(maxLeft, desiredLeft));
   }
   function citadelLayout(keys, subLevel) {
@@ -624,12 +656,12 @@
     tablet = coarseTouch && shortSide >= 500 && longSide >= 700 && longSide <= 1600;
     phone = compact && !tablet;
     document.body.classList.add('table-ui');
-    document.body.classList.toggle('table-phone', compact);
+    document.body.classList.toggle('table-phone', phone);
     document.body.classList.toggle('table-tablet', tablet);
-    document.body.classList.toggle('table-landscape', compact && innerWidth > innerHeight);
+    document.body.classList.toggle('table-landscape', phone && innerWidth > innerHeight);
     document.body.classList.remove('desktop-portrait','desktop-landscape','touch-portrait','mobile-sidebar-layout','zoomed-in','board-loading','layout-reflow');
-    const destinations = {board:'table-stage', 'objective-zone':'table-objective', scoreboard:'table-status',
-      'gold-zone':'table-status', 'bonus-zone':'table-status', 'card-choice-zone':'table-hand', 'menu-toggle':'table-tools'};
+    const destinations = {board:'table-stage', 'objective-zone':'table-objective', scoreboard:tablet ? 'table-header' : 'table-status',
+      'gold-zone':tablet ? 'table-header' : 'table-status', 'bonus-zone':'table-status', 'card-choice-zone':'table-hand', 'menu-toggle':'table-tools'};
     for (const [id, target] of Object.entries(destinations)) move($(id), $(target));
     let levelLabel = $('table-level');
     if (!levelLabel) {
@@ -663,7 +695,9 @@
     }
     updateViewControls(visible);
     // Resolve tab visibility before measuring the available play area.
-    for (const [key, {zone, frame, tab, zoom, name}] of frames) {
+    for (const [key, {zone, frame, tab, zoom, name, info}] of frames) {
+      // Keep the help controls in the fixed title strip when a map scrolls.
+      for (const node of info) move(node,tablet ? frame : zone);
       const label = expanded === key ? 'Terug naar overzicht' : 'Vergroot ' + name;
       zoom.title = label;
       zoom.setAttribute('aria-label',label);
@@ -683,6 +717,11 @@
       if (tab.hidden !== (zone.style.display === 'none')) tab.hidden = zone.style.display === 'none';
       const pressed = tablet ? (picking || pair || [expanded]).includes(key) : key === focused;
       if (tab.getAttribute('aria-pressed') !== String(pressed)) tab.setAttribute('aria-pressed', String(pressed));
+    }
+    if (tablet) {
+      const cols = Number($('blue-grid')?.dataset.cols) || 10;
+      // Give the blue path its full width where possible, including gaps and insets.
+      setStyleIfChanged($('board').style, '--blue-track', (cols * 24 + 16) + 'px');
     }
     const reference = frames.get('purple');
     const referenceGrid = reference.zone.querySelector('.grid');
