@@ -152,7 +152,7 @@ body.table-ui #table-app#table-app #mirror-card-btn { font-size:0 !important; }
   body.table-ui #table-app#table-app { grid-template-columns:170px minmax(0,1fr) 250px; padding:24px 36px 40px; }
   body.table-ui #table-app#table-app #card-options .card-option { height:156px !important; }
 }
-@media (min-width:600px) and (max-width:1240px) and (min-height:600px) and (orientation:portrait) {
+@media (min-width:641px) and (max-width:1240px) and (min-height:600px) and (orientation:portrait) {
   body.table-ui #table-app#table-app { grid-template-columns:minmax(0,1fr); grid-template-rows:64px minmax(0,1fr) auto; grid-template-areas:'header' 'world' 'hand'; gap:10px; padding:12px 18px 18px; }
   body.table-ui #table-brand { min-width:140px; font-size:19px; }
   body.table-ui #table-brand small { display:none; }
@@ -187,8 +187,8 @@ body.table-ui.table-phone #table-app#table-app .table-tab[aria-pressed=true] { b
 body.table-ui.table-phone #table-world { min-width:0; }
 body.table-ui.table-phone #table-stage { min-width:0; width:100%; padding:6px 2px; }
 body.table-ui.table-phone #table-stage::before { clip-path:polygon(.75% 0,99.25% 0,100% 100%,0 100%); }
-body.table-ui.table-phone #table-app#table-app #board { display:grid !important; grid-template-columns:minmax(0,1fr) !important; grid-template-rows:minmax(0,1fr) !important; grid-template-areas:'focused' !important; width:100% !important; min-width:0 !important; height:100% !important; }
-body.table-ui.table-phone #table-app#table-app .table-zone-frame { grid-area:focused; display:block !important; width:100% !important; min-width:0 !important; max-width:none !important; min-height:0 !important; }
+body.table-ui.table-phone:not(.table-tablet) #table-app#table-app #board { display:grid !important; grid-template-columns:minmax(0,1fr) !important; grid-template-rows:minmax(0,1fr) !important; grid-template-areas:'focused' !important; width:100% !important; min-width:0 !important; height:100% !important; }
+body.table-ui.table-phone:not(.table-tablet) #table-app#table-app .table-zone-frame { grid-area:focused; display:block !important; width:100% !important; min-width:0 !important; max-width:none !important; min-height:0 !important; }
 /* Critical: the generic phone display rule above must never override the HTML hidden
    state. Without this, all five frames occupy the same grid area; the last one can sit
    invisibly/on top of the selected tab and steal touch/scroll events. */
@@ -251,7 +251,7 @@ body.table-ui.table-landscape #table-app#table-app #new-cards-btn::after { posit
 body.table-ui.table-phone #table-app#table-app #gold-zone { grid-template-rows:44px !important; gap:3px !important; }
 body.table-ui.table-phone #table-app#table-app #gold-zone::before, body.table-ui.table-phone #table-app#table-app #buy-placement-container { grid-row:1; }
 body.table-ui.table-phone #table-app#table-app #gold-zone::before { font-size:16px; white-space:nowrap; }
-@media (min-width:600px) and (max-width:1240px) and (min-height:600px) and (orientation:portrait) {
+@media (min-width:641px) and (max-width:1240px) and (min-height:600px) and (orientation:portrait) {
   body.table-ui #table-app#table-app #gold-zone { grid-template-rows:44px !important; }
   body.table-ui #table-app#table-app #gold-zone::before, body.table-ui #table-app#table-app #buy-placement-container { grid-row:1; }
   body.table-ui #table-app#table-app #table-status { height:180px; max-height:none; overflow:visible; }
@@ -270,7 +270,7 @@ body.table-ui.table-phone #table-app#table-app #scoreboard .score-total { justif
 body.table-ui #table-app#table-app #rotate-card-btn::after { content:'Draaien'; }
 body.table-ui #table-app#table-app #mirror-card-btn::after { content:'Spiegelen'; }
 body.table-ui.table-phone #table-app#table-app :is(#rotate-card-btn,#mirror-card-btn,#undo-inline-btn)::after { display:none !important; }
-@media (min-width:600px) and (max-width:1240px) and (min-height:600px) and (orientation:portrait) {
+@media (min-width:641px) and (max-width:1240px) and (min-height:600px) and (orientation:portrait) {
   body.table-ui #table-app#table-app :is(#rotate-card-btn,#mirror-card-btn,#undo-inline-btn)::after { display:none !important; }
 }
 }
@@ -984,9 +984,49 @@ body.table-tablet.dragging #table-app#table-app .table-zoom { pointer-events:non
   & .placement-place:disabled svg { display:none; }
   & button:active { background:#40627d; color:white; }
 }
-@media (orientation:landscape) {
+@media (orientation:landscape) and (min-height:600px) {
   body.table-tablet #table-app#table-app #bonus-zone { padding-inline:8px !important; }
   body.table-tablet #table-app#table-app #bonus-inventory {
     display:grid !important; grid-template-columns:repeat(2,44px) !important; gap:6px !important;
+  }
+}
+
+/* The tablet keeps the colour switcher available in every board view. */
+body.table-ui.table-tablet #table-app#table-app {
+  & #table-tabs {
+    display:flex; flex:none; gap:5px; padding:0 0 7px; container-type:inline-size;
+  }
+  & #table-tabs button {
+    display:flex; align-items:center; justify-content:center; gap:6px; flex:1 1 0;
+    color:var(--zone-tint,#dceaf5); min-width:0; height:44px; padding:0 3px;
+    background:#182d40; border:1px solid #30465a; border-radius:11px;
+    font:650 13px/1.1 system-ui; cursor:pointer; touch-action:manipulation;
+  }
+  & #table-tabs .table-view { flex:.82 1 0; --zone-tint:#ecf6ff; }
+  & #table-tabs button[aria-pressed=true] {
+    background:var(--zone-tint); color:#102337; border-color:transparent;
+  }
+  & #table-tabs .table-tab-score {
+    color:inherit; font-size:12px; font-weight:750; font-variant-numeric:tabular-nums;
+    padding:3px 5px; border-radius:6px; background:#06162930;
+  }
+  & #table-tabs button[aria-pressed=true] .table-tab-score { background:#fff5; }
+  & #table-stage { padding-top:8px; }
+  & #board[data-table-citadel] {
+    grid-template-areas:var(--citadel-areas) !important;
+    grid-template-columns:var(--citadel-columns) !important;
+  }
+  & #board#board[data-duo] {
+    grid-template-areas:var(--duo-areas) !important;
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+    grid-template-rows:minmax(0,1fr) !important;
+  }
+  & #board#board[data-duo][data-stacked] {
+    grid-template-columns:minmax(0,1fr) !important;
+    grid-template-rows:repeat(2,minmax(0,1fr)) !important;
+  }
+  @container (max-width:620px) {
+    & #table-tabs button { flex-direction:column; gap:2px; font-size:11px; }
+    & #table-tabs .table-tab-score { padding:1px 5px; }
   }
 }

@@ -32,7 +32,7 @@
   function enableQuickTap(control) {
     // Browsers can drop the compatibility click immediately after a swipe.
     control.addEventListener('touchend', e => {
-      if (!e.cancelable) return;
+      if (!tablet || !e.cancelable) return;
       e.preventDefault();
       const touch = e.changedTouches[0];
       if (!e.touches.length && control.contains(document.elementFromPoint(touch.clientX,touch.clientY))) control.click();
@@ -162,9 +162,65 @@
     }
     previewAt(closest);
   }
+  // Only filter the frames. Level rules still own zone visibility and scoring.
+  let pair = null, picking = null;
+  function showFields(keys) {
+    picking = null;
+    pair = keys.length === 2 ? keys : null;
+    expanded = keys.length === 1 ? keys[0] : null;
+    if (keys.length) focused = keys[0];
+    layout();
+  }
+  function chooseField(key) {
+    if (!picking) return showFields([key]);
+    if (picking[0] === key) picking = [];
+    else picking.push(key);
+    if (picking.length === 2) showFields(picking);
+    else layout();
+  }
+  function createViewControls() {
+    const all = button('Alle kleuren','Alle','table-view');
+    all.id = 'table-all';
+    all.onclick = () => showFields([]);
+    const duo = button('Kies twee kleuren','Duo','table-view');
+    duo.id = 'table-duo';
+    duo.onclick = () => {
+      picking = picking ? null : [];
+      layout();
+    };
+    for (const control of [all,duo]) {
+      enableQuickTap(control);
+      $('table-tabs').append(control);
+    }
+  }
+  function updateViewControls(visible) {
+    const available = key => visible.some(([k,item]) => k === key &&
+      (!item.generation || item.generation === item.zone.querySelector('.cell')));
+    if (!tablet || (expanded && !available(expanded)) || pair?.some(k => !available(k))) {
+      expanded = pair = picking = null;
+    }
+    if (visible.length < 2 || picking?.some(k => !available(k))) picking = null;
+    const all = $('table-all'), duo = $('table-duo');
+    all.hidden = !tablet;
+    duo.hidden = !tablet || visible.length < 2;
+    all.setAttribute('aria-pressed',String(!expanded && !pair && !picking));
+    duo.setAttribute('aria-pressed',String(!!(picking || pair)));
+    const prompt = picking ? (picking.length ? 'Nog 1' : 'Kies 2') : 'Duo';
+    if (duo.textContent !== prompt) duo.textContent = prompt;
+    duo.setAttribute('aria-label',picking ? prompt + ' · Annuleer keuze' : 'Kies twee kleuren');
+    $('board').toggleAttribute('data-expanded', !!expanded);
+    $('board').toggleAttribute('data-duo', !!pair);
+    if (pair) {
+      const stage = $('table-stage');
+      const stacked = stage.clientHeight > stage.clientWidth;
+      setStyleIfChanged($('board').style, '--duo-areas',
+        stacked ? `"${pair[0]}" "${pair[1]}"` : `"${pair.join(' ')}"`);
+      $('board').toggleAttribute('data-stacked',stacked);
+    }
+  }
   function suspend() {
     clearDraft();
-    expanded = null;
+    expanded = pair = picking = null;
     if (!app) return;
     for (const [node, marker] of homes) if (marker.parentNode) marker.after(node);
     for (const {zone} of frames.values()) {
@@ -180,6 +236,7 @@
     app.innerHTML = '<header id="table-header"><div id="table-brand"><span class="table-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>LOCUS<small>Een wereld in elke zet</small></span></div><div id="table-objective"></div><div id="table-tools"></div></header><aside id="table-status" aria-label="Score en bonussen"></aside><section id="table-world" aria-label="Speelwereld"><nav id="table-tabs" aria-label="Kies een kleurgebied"></nav><div id="table-stage"></div></section><aside id="table-hand" aria-label="Jouw hand"></aside>';
     document.body.append(app);
     createActions();
+    createViewControls();
     const help = button('Spelregels', '?', 'table-tool');
     help.onclick = () => showRulesModal();
     $('table-tools').append(help);
@@ -206,9 +263,8 @@
       label.setAttribute('aria-hidden', 'true'); frame.append(label);
       const zoom = button('Vergroot ' + name, '', 'table-zoom');
       zoom.onclick = () => {
-        expanded = expanded === key ? null : key;
-        clearDraft();
-        focus(zone);
+        if (picking) chooseField(key);
+        else showFields(expanded === key ? [] : [key]);
       };
       enableQuickTap(zoom);
       frame.append(zoom);
@@ -248,11 +304,12 @@
       tab.append(tabName, tabScore);
       tab.style.setProperty('--zone-tint', color);
       tab.setAttribute('aria-controls', zone.id);
-      tab.onclick = () => focus(zone);
+      tab.onclick = () => tablet ? chooseField(key) : focus(zone);
+      enableQuickTap(tab);
       // Some legacy touch handlers suppress the compatibility click after a pan.
       // Focus is idempotent, so pointerup keeps color navigation reliable on touch.
       tab.addEventListener('pointerup', e => {
-        if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+        if (tablet || (e.pointerType !== 'touch' && e.pointerType !== 'pen')) return;
         e.preventDefault(); e.stopPropagation(); focus(zone);
       });
       $('table-tabs').append(tab);
@@ -435,7 +492,7 @@
   function fitCellSize(key, zone, viewport, world, boardPadding) {
     const width = viewport.clientWidth - 28;
     const height = viewport.clientHeight - (key === 'green' ? 52 : boardPadding);
-    const min = expanded ? 32 : world === 4 ? 27 : 22;
+    const min = expanded ? 32 : world === 4 ? 27 : pair ? 26 : 22;
     const size = fit => Math.max(min, Math.min(36, Math.floor(fit)));
     if (key === 'red') {
       // The four root maps form two tracks in each direction, with a 14px gutter.
@@ -558,15 +615,18 @@
     if (!enabled()) { suspend(); return; }
     if (!app) create();
     app.hidden = false;
-    phone = innerWidth <= 640 || Math.min(innerWidth, innerHeight) < 600;
+    const shortSide = Math.min(innerWidth, innerHeight);
+    const longSide = Math.max(innerWidth, innerHeight);
+    const compact = innerWidth <= 640 || shortSide < 600;
     const coarseTouch = ((typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) ||
       (typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 1));
-    tablet = !phone && coarseTouch && Math.min(innerWidth, innerHeight) >= 600 &&
-      Math.max(innerWidth, innerHeight) <= 1600;
+    // A tablet with browser bars can still use the compact hand and a multi-zone board.
+    tablet = coarseTouch && shortSide >= 500 && longSide >= 700 && longSide <= 1600;
+    phone = compact && !tablet;
     document.body.classList.add('table-ui');
-    document.body.classList.toggle('table-phone', phone);
+    document.body.classList.toggle('table-phone', compact);
     document.body.classList.toggle('table-tablet', tablet);
-    document.body.classList.toggle('table-landscape', phone && innerWidth > innerHeight);
+    document.body.classList.toggle('table-landscape', compact && innerWidth > innerHeight);
     document.body.classList.remove('desktop-portrait','desktop-landscape','touch-portrait','mobile-sidebar-layout','zoomed-in','board-loading','layout-reflow');
     const destinations = {board:'table-stage', 'objective-zone':'table-objective', scoreboard:'table-status',
       'gold-zone':'table-status', 'bonus-zone':'table-status', 'card-choice-zone':'table-hand', 'menu-toggle':'table-tools'};
@@ -601,15 +661,15 @@
       $('board').style.removeProperty('--citadel-areas');
       $('board').style.removeProperty('--citadel-columns');
     }
-    if (!tablet || !visible.some(([k,item]) => k === expanded && item.generation === item.zone.querySelector('.cell'))) expanded = null;
-    $('board').toggleAttribute('data-expanded', !!expanded);
+    updateViewControls(visible);
     // Resolve tab visibility before measuring the available play area.
     for (const [key, {zone, frame, tab, zoom, name}] of frames) {
       const label = expanded === key ? 'Terug naar overzicht' : 'Vergroot ' + name;
       zoom.title = label;
       zoom.setAttribute('aria-label',label);
       zoom.setAttribute('aria-expanded',String(expanded === key));
-      const isHidden = zone.style.display === 'none' || (phone && key !== focused) || (!!expanded && key !== expanded);
+      const isHidden = zone.style.display === 'none' || (phone && key !== focused) ||
+        (!!expanded && key !== expanded) || (!!pair && !pair.includes(key));
       const display = isHidden ? 'none' : (phone ? 'block' : '');
       if (frame.hidden !== isHidden) frame.hidden = isHidden;
       if (frame.style.display !== display) frame.style.display = display;
@@ -621,7 +681,8 @@
         frame.style.removeProperty('min-width');
       }
       if (tab.hidden !== (zone.style.display === 'none')) tab.hidden = zone.style.display === 'none';
-      if (tab.getAttribute('aria-pressed') !== String(key === focused)) tab.setAttribute('aria-pressed', String(key === focused));
+      const pressed = tablet ? (picking || pair || [expanded]).includes(key) : key === focused;
+      if (tab.getAttribute('aria-pressed') !== String(pressed)) tab.setAttribute('aria-pressed', String(pressed));
     }
     const reference = frames.get('purple');
     const referenceGrid = reference.zone.querySelector('.grid');

@@ -48,6 +48,65 @@ async function preparePurpleCard(page) {
     updateCardPattern(card,shape,color);
   });
 }
+async function testTabletViews(width,height) {
+  const {page,errors}=await open(width,height,true);
+  const fields=page.locator('.table-zone-frame:visible');
+  const tab=key=>page.locator(`#table-tabs [aria-controls="${key}-zone"]`);
+  const all=page.locator('#table-all'), duo=page.locator('#table-duo');
+  const shot=async label=>{
+    if (process.env.SCREENSHOT_DIR) {
+      fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});
+      await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,`${label}-${width}.png`)});
+    }
+  };
+  assert.equal(await fields.count(),5);
+  await page.waitForTimeout(500);
+  await shot('all');
+  const controls=await page.locator('#card-action-buttons').boundingBox();
+  const hand=await page.locator('#card-options').boundingBox();
+  assert.ok(controls.x+controls.width<=width+1 && controls.y+controls.height<=height+1);
+  assert.ok(hand.x+hand.width<=controls.x+1 || hand.y+hand.height<=controls.y+1,'hand and controls stay separate');
+  await preparePurpleCard(page);
+  await page.locator('#card-options .card-option').first().tap();
+  await tab('purple').tap();
+  assert.equal(await fields.count(),1);
+  await duo.tap();
+  await tab('green').tap();
+  await tab('purple').tap();
+  await shot('duo');
+  assert.equal(await fields.count(),2);
+  const boxes=await fields.evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().toJSON()));
+  const [a,b]=boxes;
+  assert.ok(a.right<=b.left || b.right<=a.left || a.bottom<=b.top || b.bottom<=a.top,'separate fields');
+  assert.ok(boxes.every(r=>r.width>150 && r.height>150 && r.left>=0 && r.right<=width && r.top>=0 && r.bottom<=height));
+  assert.equal(await page.evaluate(()=>selectedColor?.name),'paars');
+  await page.setViewportSize({width:height,height:width});
+  await page.waitForTimeout(300);
+  assert.equal(await fields.count(),2,'Duo persists on rotation');
+  assert.equal(await tab('purple').getAttribute('aria-pressed'),'true');
+  assert.equal(await tab('green').getAttribute('aria-pressed'),'true');
+  await tab('yellow').tap();
+  assert.equal(await fields.count(),1);
+  assert.equal(await fields.first().getAttribute('data-zone'),'yellow');
+  await all.tap();
+  assert.equal(await fields.count(),5);
+  assert.deepEqual(errors,[]);
+  if (width===1024) {
+    await page.evaluate(()=>startLevel(32));
+    await page.waitForTimeout(450);
+    const available=page.locator('.table-tab:visible');
+    assert.equal(await available.count(),3);
+    await duo.tap();
+    await available.nth(1).tap();
+    await available.nth(2).tap();
+    assert.equal(await fields.count(),2);
+    await all.tap();
+    assert.equal(await fields.count(),3);
+  }
+  assert.deepEqual(errors,[]);
+  console.log('PASS tablet views',width,height);
+  await page.close();
+}
 async function testTabletPlacement(width,height) {
   const {page,errors}=await open(width,height,true);
   await preparePurpleCard(page);
@@ -227,6 +286,7 @@ async function testTabletPlacement(width,height) {
     console.log(`PASS layout ${width}x${height}`);
     await page.close();
   }
+  for (const [w,h] of [[1024,768],[768,1024],[960,540],[600,960]]) await testTabletViews(w,h);
   await testTabletPlacement(1024,768);
   await testTabletPlacement(768,1024);
   const {page,errors}=await open(390,844,true);

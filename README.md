@@ -4,14 +4,18 @@ De vijf kleurgebieden vormen één rustig speelbord op een donkerblauwe tafel.
 De bestaande spelregels, levels, kaarten, punten, munten en bonussen blijven
 in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
 
-[Tablet liggend](docs/tablet-liggend.png) · [Tablet staand](docs/tablet-staand.png)
+[Alle kleuren](docs/tablet-alle.png) · [Duo](docs/tablet-duo.png) · [Eén veld liggend](docs/tablet-liggend.png) · [Eén veld staand](docs/tablet-staand.png)
 
 ## Indeling en bediening
 
 - Desktop: compacte score links, speelwereld centraal en hand rechts.
 - Op een tablet staan de hand en score naast het bord in liggende stand en
-  eronder in staande stand. Tik op de kleurnaam om dat gebied te vergroten.
-  Met **Overzicht** kom je terug bij alle kleuren.
+  eronder in staande stand. De balk boven het bord laat je kiezen hoeveel
+  velden je tegelijk ziet. **Alle** toont alle beschikbare kleuren. Tik op
+  **Duo** en daarna op twee kleuren om ze te combineren. Tik nogmaals op
+  **Duo** tijdens het kiezen om de keuze af te breken. Tik rechtstreeks op
+  één kleur om dat veld te vergroten. Je handkaart blijft geselecteerd.
+  Bij een nieuw bord begin je weer met alle beschikbare velden.
 - Sleep op de tablet een handkaart naar het bord of tik eerst de kaart en
   daarna een vakje aan. De gemarkeerde vorm is een voorbeeld. Versleep die
   vorm of tik een ander vakje aan. Met **Draai** en **Spiegel** pas je de vorm
