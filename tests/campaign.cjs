@@ -54,6 +54,21 @@ const {chromium} = require('playwright');
     await page.locator('#table-all').tap();
     console.log('PASS starter shapes, touch, budget, green navigation');
 
+    // Level 1.7 can roll either a single-colour goal or a goal for all five.
+    const startSeven=goal=>page.evaluate(openingObjective=>{
+      startLevel(7,{openingSeed:123,openingObjective});
+    },goal);
+    const counts=()=>page.evaluate(()=>BONUS_ORDER.map(key=>bonusInventory[key]));
+    await startSeven('level-7-all-colors-10');
+    assert.deepEqual(await counts(),[2,2,2,2,2]);
+    await page.evaluate(()=>{spendBonusCharge('purple');addBonusCharge('green',3);saveGameState()});
+    await page.reload();
+    assert.equal(await page.evaluate(()=>currentObjectiveId),'level-7-all-colors-10');
+    assert.deepEqual(await counts(),[2,2,2,2,2],'restart resets opening bonuses');
+    await startSeven('level-7-blue-purple');
+    assert.deepEqual(await counts(),[0,0,0,0,0]);
+    console.log('PASS level 1.7 objective-specific starting bonuses on start and reload');
+
     const snapshot = () => page.evaluate(() => ({
       level:currentLevel, objective:currentObjectiveId, coins:getSpendableCoinCount(),
       hand:currentHand.map(c => [c.blueprintId,c.shapeName,c.color.name,!!c.isDeckCopy,!!c.isLuckyCopy]),

@@ -207,27 +207,33 @@ async function testBonusTools(width,height) {
   const loose=page.locator('#table-loose-piece'), tools=page.locator('#table-piece-tools');
   const cancel=tools.locator('.piece-cancel');
   const state=()=>page.evaluate(()=>[bonusInventory.purple, currentHand.length, cardPlacementHistory.length]);
+  const noMirror=async()=>{
+    assert.equal(await page.locator('#mirror-card-btn').isVisible(),false);
+    assert.equal(await tools.locator('.piece-mirror').count(),0);
+    assert.equal(await page.locator('#rotate-card-btn').isVisible(),true);
+  };
   const before=await state();
   await badge.tap();
   await loose.waitFor();
-  assert.equal(await tools.locator('button').count(),3);
+  await noMirror();
+  assert.equal(await tools.locator('button').count(),2);
   assert.equal(await page.locator('.card-control-btn:visible').count(),0);
   await cancel.tap();
   assert.deepEqual(await state(),before);
   assert.equal(await loose.count(),0);
+  assert.equal(await page.locator('#mirror-card-btn').isVisible(),true);
   assert.equal(await page.evaluate(()=>activeBonusPlacement),null);
   const board=await page.locator('#board').boundingBox();
   const edge={boundingBox:()=>({x:board.x+4,y:board.y+board.height*.7,width:0,height:0})};
-  await drag(badge,edge);
+  await drag(badge,edge,0,noMirror);
   await loose.waitFor();
+  await noMirror();
   if (process.env.SCREENSHOT_DIR) {
     fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});
     await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,`bonus-${width}.png`)});
   }
   await tools.locator('.piece-rotate').tap();
   assert.deepEqual(await page.evaluate(()=>activeBonusPlacement.shape),[[2,1,1]]);
-  await tools.locator('.piece-mirror').tap();
-  assert.deepEqual(await page.evaluate(()=>activeBonusPlacement.shape),[[1,1,2]]);
   assert.deepEqual(await state(),before);
   const cell=page.locator('#purple-zone .cell[data-x="3"][data-y="3"]');
   await drag(loose,cell,await page.evaluate(()=>TOUCH_FINGER_LIFT_PX),async()=>{
@@ -240,13 +246,14 @@ async function testBonusTools(width,height) {
   assert.deepEqual(await state(),before);
   await page.evaluate(()=>{freePlacementsRemaining=1;updateBonusInventoryUI()});
   await page.locator('#bonus-inventory [data-bonus-key=free]').tap();
+  await noMirror();
   await cancel.tap();
   assert.equal(await page.evaluate(()=>freePlacementsRemaining),1);
   await badge.tap();
   await cell.tap();
   assert.deepEqual(await state(),[before[0]-1,before[1],before[2]+1]);
   assert.deepEqual(errors,[]);
-  console.log('PASS bonus controls, cancel, rotation, mirror, optional cell, placement, undo, free bonus',width);
+  console.log('PASS bonus controls, cancel, rotation without mirror, optional cell, placement, undo, free bonus',width);
   await page.close();
 }
 async function testTabletPlacement(width,height) {

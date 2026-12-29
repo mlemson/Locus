@@ -53,7 +53,7 @@
     tools.id = 'table-piece-tools';
     tools.setAttribute('role','group');
     tools.setAttribute('aria-label','Blokje aanpassen');
-    for (const id of ['rotate','mirror']) {
+    for (const id of source.tableBonus ? ['rotate'] : ['rotate','mirror']) {
       const action = $(id+'-card-btn');
       const control = button(action.title,'','piece-'+id);
       control.append(action.querySelector('svg').cloneNode(true));

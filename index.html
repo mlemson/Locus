@@ -12121,9 +12121,9 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 
 	</style>
 	<link rel="stylesheet" href="responsive.css?v=20260914-final1">
-	<link rel="stylesheet" href="world-table.css?v=20261229-3">
+	<link rel="stylesheet" href="world-table.css?v=20261229-4">
 	<link rel="stylesheet" href="world4-citadel.css?v=20261220-1">
-	<script src="world-table.js?v=20261229-3"></script>
+	<script src="world-table.js?v=20261229-4"></script>
 	<script src="world4-citadel.js?v=20261220-1"></script>
 	<script src="world4-polish.js?v=20261220-1"></script>
 	<script>
@@ -12588,7 +12588,8 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 						<section class="rules-section" data-rule-icon="✦">
 							<h3>Bonussen</h3>
 							<ul>
-								<li>Verdien bonusblokken via symbolen op het bord.</li>
+								<li>Moet je in elke kleur punten halen? Dan begin je met twee bonusblokken per kleur, ook als je het level opnieuw start.</li>
+								<li>Verdien extra bonusblokken via symbolen op het bord.</li>
 								<li>Klik een beschikbare bonus aan om een extra blok te plaatsen.</li>
 								<li>Bonuspunten kunnen extra munten opleveren.</li>
 							</ul>
@@ -16390,7 +16391,10 @@ let shopLevel2Used = false;
 			amount = 2;
 		}
 		return amount;
-	}	function markActiveBonusButton(colorKey) {
+	}
+
+	function markActiveBonusButton(colorKey) {
+		document.getElementById('card-action-buttons')?.toggleAttribute('data-table-bonus', !!activeBonusPlacement?.tableBonus);
 		const container = document.getElementById('bonus-inventory');
 		if (!container) return;
 		container.querySelectorAll('.bonus-badge').forEach(btn => {
@@ -16744,7 +16748,8 @@ let shopLevel2Used = false;
 		selectedShape = free ? [[1]] : getBonusShape(colorKey);
 		activeBonusPlacement = { colorKey, tableBonus:true, shape:cloneShape(selectedShape) };
 		if (!free && document.body.classList.contains('table-phone')) autoZoomToColorZone(selectedColor);
-		rotateButton.disabled = mirrorButton.disabled = false;
+		rotateButton.disabled = false;
+		mirrorButton.disabled = true;
 		markActiveBonusButton(colorKey);
 		beginTableBonusDrag(event);
 	}

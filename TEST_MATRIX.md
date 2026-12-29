@@ -66,7 +66,7 @@ Test met echte touch of device emulation:
 5. naast het raster en op een ongeldig vak loslaten. Controleer dat draaien, spiegelen en een kruisje bij het blokje verschijnen. Draai, spiegel, pak het blokje opnieuw op en speel het uit.
 6. cancel;
 7. een bonus aantikken en met het kruisje annuleren. De voorraad blijft gelijk.
-8. een verbeterde bonus verslepen, draaien, spiegelen, plaatsen en terugdraaien. Controleer het optionele vakje en de voorraad.
+8. een verbeterde bonus verslepen, draaien, plaatsen en terugdraaien. Controleer het optionele vakje en de voorraad. Spiegelen verdwijnt tijdens de bonusselectie en keert na plaatsing of annuleren terug.
 9. via de kleurbalk één veld openen en de uitleg met de i bekijken.
 10. op tablet via Duo twee velden kiezen en via Alle terugkeren naar het overzicht.
 11. hamburger openen/sluiten;

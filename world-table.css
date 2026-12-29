@@ -943,6 +943,10 @@ body.table-ui:is(.table-tablet,.table-phone) #table-app#table-app {
   & .table-zone-frame[data-info-open=true] > .zone-info-popover {
     opacity:1; visibility:visible; pointer-events:auto; top:26px; max-height:calc(100% - 34px); overflow:auto;
   }
+  & #card-action-buttons[data-table-bonus] {
+    & #mirror-card-btn { display:none !important; }
+    & #rotate-card-btn { grid-column:span 2 !important; }
+  }
   & #card-options .card-option, & #bonus-inventory .bonus-badge:enabled { touch-action:none !important; }
   & .table-zone-frame .cell[data-placement] {
     --tile:var(--piece-tint,var(--zone-tint));

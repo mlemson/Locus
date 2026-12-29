@@ -25,11 +25,13 @@ in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
   en los te laten. De witte rand toont waar de vorm terechtkomt. Een rode
   stippellijn betekent dat de vorm daar niet past. De zet telt meteen bij
   loslaten op een geldige plek.
-- Laat je naast het raster of op een ongeldige plek los, dan blijft het
+- Laat je een handkaart naast het raster of op een ongeldige plek los, dan blijft het
   blokje liggen met knoppen voor **draaien**, **spiegelen** en **annuleren**.
   Pak het blokje opnieuw op om het te verslepen.
-- Een bonusblokje kun je vanuit de bonusbalk slepen of aantikken. Het rode
-  kruisje annuleert de selectie. Pas bij plaatsing verbruik je de bonus.
+- Sleep een bonusblokje vanuit de bonusbalk of tik het aan. De ronde pijl
+  draait het blokje en het rode kruisje annuleert de selectie. Pas bij
+  plaatsing verbruik je de bonus. Bij een puntendoel voor alle vijf de
+  kleuren begin je met twee bonusblokjes per kleur.
 - Je kunt ook eerst de kaart aantikken. Gebruik de ronde pijl om te draaien en
   de twee driehoekjes om te spiegelen. Tik daarna op het bord om de kaart
   direct te plaatsen. Het kruisje annuleert de selectie. Na een zet kun je
