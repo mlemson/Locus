@@ -27,24 +27,99 @@
     b.setAttribute('aria-label', label); b.title = label; b.textContent = text;
     return b;
   }
-  let draft = null, expanded = null;
+  let draft = null, loose = null, expanded = null;
   function enableQuickTap(control) {
     // Browsers can drop the compatibility click immediately after a swipe.
     control.addEventListener('touchend', e => {
-      if (!tablet || !e.cancelable) return;
+      if (!(tablet || phone) || !e.cancelable) return;
       e.preventDefault();
       const touch = e.changedTouches[0];
       if (!e.touches.length && control.contains(document.elementFromPoint(touch.clientX,touch.clientY))) control.click();
     }, {passive:false});
   }
+  // An off-grid drop keeps the hand card selected. Its floating copy never
+  // occupies a cell, so changing the shape cannot accidentally play it.
+  function parkPiece(x,y) {
+    const card = selectedCardElement;
+    if (!card || !selectedShape || !selectedColor) return;
+    const piece = document.createElement('div');
+    piece.id = 'table-loose-piece';
+    const tools = document.createElement('div');
+    tools.id = 'table-piece-tools';
+    tools.setAttribute('role','group');
+    tools.setAttribute('aria-label','Blokje aanpassen');
+    for (const id of ['rotate','mirror']) {
+      const action = $(id+'-card-btn');
+      const control = button(action.title,'','piece-'+id);
+      control.append(action.querySelector('svg').cloneNode(true));
+      control.onclick = () => {
+        if (card !== selectedCardElement) return clearDraft();
+        action.click();
+        positionLoosePiece();
+      };
+      enableQuickTap(control);
+      tools.append(control);
+    }
+    // Wait for a drag so a light tap leaves the piece and its controls in place.
+    let start;
+    piece.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || !e.isPrimary || card !== selectedCardElement) return;
+      e.preventDefault();
+      piece.setPointerCapture(e.pointerId);
+      start = e;
+    });
+    piece.addEventListener('lostpointercapture', () => { start = null; });
+    piece.addEventListener('pointermove', e => {
+      if (start?.pointerId !== e.pointerId || card !== selectedCardElement) return;
+      if (Math.abs(e.clientX-start.clientX)+Math.abs(e.clientY-start.clientY) < 10) return;
+      card.setPointerCapture(e.pointerId);
+      selectCard(card, selectedShape, selectedColor, {
+        forceDrag:true, clientX:start.clientX, clientY:start.clientY, pointerId:e.pointerId, pointerType:e.pointerType
+      });
+    });
+    document.body.append(piece, tools);
+    loose = {card,piece,tools,x,y};
+    positionLoosePiece();
+  }
+  function positionLoosePiece() {
+    if (!loose) return;
+    const {card,piece,tools,x,y} = loose;
+    if (!enabled() || !(tablet || phone) || card !== selectedCardElement || !card.isConnected ||
+        !selectedShape || !selectedColor || activeBonusPlacement) return clearDraft();
+    const size = cellSize(zoneForColor(selectedColor));
+    if (loose.shape !== selectedShape || loose.size !== size) {
+      renderBlock(piece,selectedShape,selectedColor);
+      loose.shape = selectedShape;
+      loose.size = size;
+    }
+    const w=piece.offsetWidth, h=piece.offsetHeight, tw=tools.offsetWidth, th=tools.offsetHeight;
+    const board = $('board').getBoundingClientRect();
+    const clamp = (v,min,max) => Math.max(min,Math.min(v,max));
+    const left=clamp(x-w/2,board.left+4,board.right-w-4);
+    const top=clamp(y-h/2,board.top+4,board.bottom-h-4);
+    piece.style.left=left+'px';
+    piece.style.top=top+'px';
+    // Prefer the side of the piece, flipping the controls near screen edges.
+    const right=left+w+10;
+    const beside=right+tw+4<=board.right ? right : left>=board.left+tw+14 ? left-tw-10 : null;
+    const below=top+h+10;
+    tools.style.left=clamp(beside ?? (left+(w-tw)/2),board.left+4,board.right-tw-4)+'px';
+    tools.style.top=clamp(beside!==null ? top+(h-th)/2 :
+      below+th+4<=board.bottom ? below : top-th-10,board.top+4,board.bottom-th-4)+'px';
+  }
   function clearDraft() {
+    if (loose) {
+      loose.piece.remove();
+      loose.tools.remove();
+      loose=null;
+    }
     if (!draft) return;
     for (const c of draft.cells) c.removeAttribute('data-placement');
     draft.zone.style.removeProperty('--piece-tint');
     draft = null;
   }
   function currentDraft() {
-    return tablet && draft && draft.card === selectedCardElement && draft.card.isConnected &&
+    return (phone || tablet) && draft && draft.card === selectedCardElement && draft.card.isConnected &&
       draft.anchor.isConnected && draft.anchor.getClientRects().length && selectedShape && selectedColor;
   }
   function previewAt(anchor) {
@@ -74,11 +149,15 @@
   }
   // Release only plays the visible footprint. Never search for a different
   // destination when a finger leaves the grid or a move is invalid.
-  function finishPreview() {
-    if (!currentDraft() || draft.shape !== selectedShape) return clearDraft();
-    const {zone,x,y,cells,valid} = draft;
+  function finishPreview(release) {
+    const target = currentDraft() && draft.shape === selectedShape && draft.valid ? draft : null;
     clearDraft();
-    if (!valid || !commitTouchPlacement(zone,x,y) || reducedMotion()) return;
+    if (!target || !commitTouchPlacement(target.zone,target.x,target.y)) {
+      if (release) parkPiece(release.clientX,release.clientY-getFingerLiftOffsetY(release));
+      return;
+    }
+    if (reducedMotion()) return;
+    const {cells} = target;
     cells.forEach(cell => cell.animate?.([
       {filter:'brightness(1.2)',scale:'1.06'}, {scale:'.96',offset:.65}, {scale:'1'}
     ], {duration:180,easing:'ease-out'}));
@@ -169,6 +248,7 @@
     app.innerHTML = '<header id="table-header"><div id="table-brand"><span class="table-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>LOCUS<small>Een wereld in elke zet</small></span></div><div id="table-objective"></div><div id="table-tools"></div></header><aside id="table-status" aria-label="Score en bonussen"></aside><section id="table-world" aria-label="Speelwereld"><nav id="table-tabs" aria-label="Kies een kleurgebied"></nav><div id="table-stage"></div></section><aside id="table-hand" aria-label="Jouw hand"></aside>';
     document.body.append(app);
     createViewControls();
+    enableQuickTap($('undo-inline-btn'));
     for (const [id,path] of [
       ['rotate','M20 10a8 8 0 1 0-2 8 M20 4v6h-6'],
       ['mirror','M12 3v18 M8 5L2 18h6z M16 5l6 13h-6z']
@@ -201,13 +281,6 @@
       const labelScore = document.createElement('span'); labelScore.className = 'table-zone-score'; labelScore.textContent = '0';
       label.append(labelName, labelScore);
       label.setAttribute('aria-hidden', 'true'); frame.append(label);
-      const zoom = button('Vergroot ' + name, '', 'table-zoom');
-      zoom.onclick = () => {
-        if (picking) chooseField(key);
-        else showFields(expanded === key ? [] : [key]);
-      };
-      enableQuickTap(zoom);
-      frame.append(zoom);
       const cues = {};
       for (const [dir, symbol, word] of [['left','‹','links'],['right','›','rechts'],['top','⌃','boven'],['bottom','⌄','beneden']]) {
         const cue = button(`${name}: schuif naar ${word}`, symbol, `table-edge table-edge-${dir}`);
@@ -254,7 +327,7 @@
       });
       $('table-tabs').append(tab);
       const info = [...zone.querySelectorAll(':scope > .zone-info-btn, :scope > .zone-info-popover')];
-      frames.set(key, {frame, zone, cues, tab, zoom, name, info, generation: null});
+      frames.set(key, {frame, zone, cues, tab, info, generation: null});
       new ResizeObserver(schedule).observe(zone);
       new MutationObserver(records => {
         if (records.some(record => [...record.addedNodes].some(node =>
@@ -419,16 +492,18 @@
     });
   }
   // Fit each touch zone independently, keeping a readable minimum on large maps.
-  function fitCellSize(key, zone, viewport, world, boardPadding) {
-    const width = viewport.clientWidth - (tablet ? 16 : 28);
-    const height = viewport.clientHeight - (tablet ? 16 : key === 'green' ? 52 : boardPadding);
+  function fitCellSize(key, zone, viewport, world) {
+    const padding = getComputedStyle(viewport);
+    const width = viewport.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight);
+    const height = viewport.clientHeight - parseFloat(padding.paddingTop) - parseFloat(padding.paddingBottom);
+    const max = tablet && expanded && key !== 'blue' ? 56 : 36;
     const min = expanded ? 32 : world === 4 ? 27 : pair ? 26 : 22;
     if (tablet && (!viewport.clientWidth || !viewport.clientHeight)) return min;
     const size = fit => {
       // Only trade a few pixels for a complete map. If scrolling is still
       // needed, retain the larger targets. The long path and square board are fitted separately.
       const wholeMap = tablet && min === 22 && key !== 'blue' && fit >= 19;
-      return Math.max(wholeMap ? 19 : min, Math.min(36, Math.floor(fit)));
+      return Math.max(wholeMap ? 19 : min, Math.min(max, Math.floor(fit)));
     };
     if (key === 'red') {
       // The four root maps form two tracks in each direction, with a 14px gutter.
@@ -456,7 +531,7 @@
     if (tablet && key === 'purple') {
       // Keep every outer square inside the frame, including in Duo.
       const fit = Math.floor(Math.min((width+2)/cols,(height+2)/rows))-2;
-      if (fit >= 20) return Math.min(36,fit);
+      if (fit >= 20) return Math.min(max,fit);
       return Math.max(1,Math.min(19,Math.floor(Math.min((width+1)/cols,(height+1)/rows))-1));
     }
     if (tablet && key === 'blue' && !pair && !expanded && world !== 4) {
@@ -626,13 +701,9 @@
     }
     updateViewControls(visible);
     // Resolve tab visibility before measuring the available play area.
-    for (const [key, {zone, frame, tab, zoom, name, info}] of frames) {
-      // Keep the help controls in the fixed title strip when a map scrolls.
-      for (const node of info) move(node,tablet ? frame : zone);
-      const label = expanded === key ? 'Terug naar overzicht' : 'Vergroot ' + name;
-      zoom.title = label;
-      zoom.setAttribute('aria-label',label);
-      zoom.setAttribute('aria-expanded',String(expanded === key));
+    for (const [key, {zone, frame, tab, info}] of frames) {
+      // Keep info accessible while touch players pan the underlying grid.
+      for (const node of info) move(node,(tablet || phone) ? frame : zone);
       const isHidden = zone.style.display === 'none' || (phone && key !== focused) ||
         (!!expanded && key !== expanded) || (!!pair && !pair.includes(key));
       const display = isHidden ? 'none' : (phone ? 'block' : '');
@@ -690,10 +761,9 @@
       }
     }
     const sizes = new Map();
-    const boardPadding = phone ? parseFloat(getComputedStyle(app).getPropertyValue('--board-inset')) + 12 : 0;
     for (const [key, {zone}] of frames) {
-      sizes.set(key, tablet ? fitCellSize(key, zone, zone, worldInfo?.world, 50)
-        : phone ? fitCellSize(key, zone, viewport, worldInfo?.world, boardPadding) : cell);
+      sizes.set(key, tablet ? fitCellSize(key, zone, zone, worldInfo?.world)
+        : phone ? fitCellSize(key, zone, viewport, worldInfo?.world) : cell);
     }
     setStyleIfChanged(document.body.style, '--table-cell-size', sizes.get(focused) + 'px');
     const menuButton = $('menu-toggle').getBoundingClientRect();
@@ -753,6 +823,7 @@
       updateEdges(key);
     }
     if (draft && !currentDraft()) clearDraft();
+    positionLoosePiece();
     fitCards();
     $('table-cancel').disabled = !(document.querySelector('#card-options .selected') ||
       (typeof activeBonusPlacement !== 'undefined' && activeBonusPlacement) ||

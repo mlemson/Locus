@@ -62,13 +62,13 @@ Test met echte touch of device emulation:
 1. kaart selecteren;
 2. draaien;
 3. spiegelen;
-4. oppakken/plaatsen;
-5. ongeldige plaatsing;
+4. op een geldig vak loslaten en controleren dat de zet direct één keer telt.
+5. naast het raster en op een ongeldig vak loslaten. Controleer dat alleen draaien en spiegelen bij het blokje verschijnen. Draai, spiegel, pak het blokje opnieuw op en speel het uit.
 6. cancel;
 7. bonus selecteren;
 8. bonus plaatsen;
-9. zone zoom openen;
-10. zone zoom sluiten;
+9. via de kleurbalk één veld openen en de uitleg met de i bekijken.
+10. op tablet via Duo twee velden kiezen en via Alle terugkeren naar het overzicht.
 11. hamburger openen/sluiten;
 12. shop bedienen;
 13. modal sluiten;

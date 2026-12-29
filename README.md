@@ -6,6 +6,8 @@ in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
 
 [Alle kleuren staand](docs/tablet-overzicht-staand.png) · [Alle kleuren liggend](docs/tablet-alle.png) · [Duo](docs/tablet-duo.png) · [Slepen staand](docs/tablet-staand.png) · [Slepen liggend](docs/tablet-liggend.png)
 
+[Draaien en spiegelen op de telefoon](docs/telefoon-draaien.png) · [Draaien en spiegelen op de tablet](docs/tablet-draaien.png)
+
 ## Indeling en bediening
 
 - Desktop: compacte score links, speelwereld centraal en hand rechts.
@@ -17,10 +19,15 @@ in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
   **Duo** tijdens het kiezen om de keuze af te breken. Tik rechtstreeks op
   één kleur om dat veld te vergroten. Je handkaart blijft geselecteerd.
   Bij een nieuw bord begin je weer met alle beschikbare velden.
-- Op de tablet plaats je een kaart door deze naar een geldige plek te slepen
+- Op telefoon en tablet staan de kleurnamen en scores in de balk boven het bord.
+  Tik op de **i** in een veld voor uitleg over de puntentelling.
+- Plaats een kaart door deze naar een geldige plek te slepen
   en los te laten. De witte rand toont waar de vorm terechtkomt. Een rode
-  stippellijn betekent dat de vorm daar niet past. Loslaten naast het raster
-  of op een ongeldige plek kost geen kaart.
+  stippellijn betekent dat de vorm daar niet past. De zet telt meteen bij
+  loslaten op een geldige plek.
+- Laat je naast het raster of op een ongeldige plek los, dan blijft het
+  blokje liggen met twee knoppen ernaast voor **draaien** en **spiegelen**.
+  Je kunt het weer oppakken en verslepen. Dit kost geen kaart.
 - Je kunt ook eerst de kaart aantikken. Gebruik de ronde pijl om te draaien en
   de twee driehoekjes om te spiegelen. Tik daarna op het bord om de kaart
   direct te plaatsen. Het kruisje annuleert de selectie. Na een zet kun je
@@ -30,9 +37,7 @@ in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
 - Grote kaarten verschuiven met één vinger, muissleep, trackpad, muiswiel of
   pijltjestoetsen op het speelgebied. Randknoppen verschuiven 36% van het venster.
   Fades en pijlen verschijnen alleen waar nog kaart buiten beeld ligt.
-- Op de telefoon selecteer je een kaart, draai of spiegel je met de handknoppen en tik je op een geldige cel.
-  Slepen om het gebied te bekijken plaatst geen kaart. De knop op de plek van Undo annuleert
-  een selectie. Undo draait de laatste plaatsing terug.
+- Veeg op het raster om rond te kijken. Je geselecteerde kaart blijft in je hand.
 - Het menu biedt de klassieke weergave. De wissel hergebruikt het bestaande bord.
 
 Op de tablet volgen de randen van de kleurgebieden het rechte raster.

@@ -47,11 +47,11 @@ const {chromium} = require('playwright');
     await page.locator('#preworld-pick-confirm').tap();
     await page.waitForTimeout(500);
     assert.equal(await page.evaluate(() => ownedDeckBlueprints.length),9);
-    const greenZoom = page.locator('[data-zone=green] .table-zoom');
+    const greenZoom = page.locator('.table-tab[aria-controls=green-zone]');
     await greenZoom.tap();
     assert.equal(await page.locator('[data-zone=green] .table-edge:visible').count(),0,
       'the full starter tree fits when enlarged');
-    await greenZoom.tap();
+    await page.locator('#table-all').tap();
     console.log('PASS starter shapes, touch, budget, green navigation');
 
     const snapshot = () => page.evaluate(() => ({

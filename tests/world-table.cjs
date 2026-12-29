@@ -61,6 +61,7 @@ async function testTabletViews(width,height) {
   };
   assert.equal(await fields.count(),5);
   await page.waitForTimeout(500);
+  await page.locator('#card-options .card-option').nth(2).waitFor();
   await shot('all');
   const purple=await page.locator('#purple-zone').boundingBox();
   const grid=await page.locator('#purple-grid').boundingBox();
@@ -116,6 +117,76 @@ async function testTabletViews(width,height) {
   console.log('PASS tablet views',width,height);
   await page.close();
 }
+async function touchDrag(page) {
+  const cdp=await page.context().newCDPSession(page);
+  async function drag(from,to,lift=0,inspect) {
+    const a=await from.boundingBox(),b=await to.boundingBox();
+    for(let i=0;i<=8;i++) {
+      const t=i/8;
+      await cdp.send('Input.dispatchTouchEvent',{type:i?'touchMove':'touchStart',touchPoints:[{
+        x:(a.x+a.width/2)*(1-t)+(b.x+b.width/2)*t,
+        y:(a.y+a.height/2)*(1-t)+(b.y+b.height/2+lift)*t
+      }]});
+    }
+    if (inspect) {
+      await page.waitForTimeout(100);
+      await inspect();
+    }
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  }
+  return drag;
+}
+async function testLoosePiece(width,height) {
+  const {page,errors}=await open(width,height,true);
+  await page.evaluate(()=>startLevel(1,{openingSeed:123}));
+  await page.locator('.table-tab[aria-controls=purple-zone]').tap();
+  await preparePurpleCard(page);
+  const card=page.locator('#card-options .card-option').first();
+  const loose=page.locator('#table-loose-piece'), tools=page.locator('#table-piece-tools');
+  const drag=await touchDrag(page);
+  const box=await page.locator('#purple-zone').boundingBox();
+  const point={boundingBox:()=>({x:box.x+5,y:box.y+box.height*.78,width:0,height:0})};
+  const active=()=>page.locator('#board .cell.active').count();
+  const before=await active();
+  assert.equal(await page.locator('.table-zoom,.table-zone-label:visible').count(),0);
+  const info=page.locator('[data-zone=purple].table-zone-frame > .zone-info-btn');
+  await info.tap();
+  assert.equal(await info.getAttribute('aria-expanded'),'true');
+  await drag(card,point);
+  await loose.waitFor();
+  assert.equal(await info.getAttribute('aria-expanded'),'false');
+  await loose.tap();
+  assert.equal(await tools.locator('button').count(),2);
+  assert.equal(await active(),before);
+  if (process.env.SCREENSHOT_DIR) {
+    fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});
+    await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,`loose-${width}.png`)});
+  }
+  await tools.locator('.piece-rotate').tap();
+  assert.deepEqual(await page.evaluate(()=>selectedShape),[[1,1],[1,0]]);
+  await tools.locator('.piece-mirror').tap();
+  assert.deepEqual(await page.evaluate(()=>selectedShape),[[1,1],[0,1]]);
+  assert.equal(await active(),before);
+  const t=await tools.boundingBox(),b=await loose.boundingBox();
+  assert.ok(t.x>=0 && t.y>=0 && t.x+t.width<=width && t.y+t.height<=height);
+  assert.ok(t.x>=b.x+b.width || t.x+t.width<=b.x || t.y>=b.y+b.height || t.y+t.height<=b.y);
+  const cell=(x,y)=>page.locator(`#purple-zone .cell[data-x="${x}"][data-y="${y}"]`);
+  await drag(loose,cell(3,3),await page.evaluate(()=>TOUCH_FINGER_LIFT_PX));
+  assert.equal(await active(),before+3,'picked up and placed once');
+  assert.ok(await cell(4,4).evaluate(el=>el.classList.contains('active')));
+  assert.ok(await cell(3,4).evaluate(el=>!el.classList.contains('active')));
+  assert.equal(await page.locator('#table-loose-piece,#table-piece-tools,#table-placement').count(),0);
+  await page.locator('#undo-inline-btn').tap();
+  assert.equal(await active(),before);
+  await preparePurpleCard(page);
+  await drag(card,point);
+  await loose.waitFor();
+  await page.locator('#undo-inline-btn').tap();
+  assert.equal(await page.locator('#table-loose-piece,#table-piece-tools').count(),0,'cancel');
+  assert.deepEqual(errors,[]);
+  console.log('PASS compact zones, rotate, mirror, pick up, release, undo, cancel',width);
+  await page.close();
+}
 async function testTabletPlacement(width,height) {
   const {page,errors}=await open(width,height,true);
   await preparePurpleCard(page);
@@ -141,35 +212,21 @@ async function testTabletPlacement(width,height) {
   await page.locator('#undo-inline-btn').tap();
   assert.equal(await active(),before,'undo tap');
   await preparePurpleCard(page);
-  const zoom=page.locator('[data-zone=purple] .table-zoom');
+  const zoom=page.locator('.table-tab[aria-controls=purple-zone]');
   await zoom.tap();
   assert.ok((await cell(3,4).boundingBox()).width>=32);
   assert.equal(await page.locator('.table-zone-frame:visible').count(),1);
-  const cdp=await page.context().newCDPSession(page);
-  async function drag(from,to,lift=0,inspect) {
-    const a=await from.boundingBox(),b=await to.boundingBox();
-    for(let i=0;i<=8;i++) {
-      const t=i/8;
-      await cdp.send('Input.dispatchTouchEvent',{type:i?'touchMove':'touchStart',touchPoints:[{
-        x:(a.x+a.width/2)*(1-t)+(b.x+b.width/2)*t,
-        y:(a.y+a.height/2)*(1-t)+(b.y+b.height/2+lift)*t
-      }]});
-    }
-    if (inspect) {
-      await page.waitForTimeout(100);
-      await inspect();
-    }
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-  }
+  const drag=await touchDrag(page);
   const frame=await page.locator('[data-zone=purple].table-zone-frame').boundingBox();
-  const margin={boundingBox:()=>({x:frame.x+12,y:frame.y+frame.height/2,width:0,height:0})};
+  const margin={boundingBox:()=>({x:frame.x+5,y:frame.y+frame.height/2,width:0,height:0})};
   await drag(card,margin);
-  assert.equal(await active(),before,'dropping outside the grid cancels the move');
+  assert.equal(await active(),before,'dropping outside the grid leaves the card unplayed');
   const lift=await page.evaluate(()=>TOUCH_FINGER_LIFT_PX);
   await drag(card,cell(12,12),lift,async()=>{
     assert.ok(await page.locator('[data-placement=blocked]').count(),'no valid footprint at the corner');
   });
   assert.equal(await active(),before,'invalid drops do not play');
+  assert.equal(await page.locator('#table-piece-tools button:visible').count(),2);
   await drag(card,cell(3,4),lift,async()=>{
     assert.equal(await cell(3,4).getAttribute('data-placement'),'valid');
     assert.equal(await page.locator('[data-placement=valid]').count(),3);
@@ -184,7 +241,7 @@ async function testTabletPlacement(width,height) {
   assert.ok(await cell(3,4).evaluate(el=>el.classList.contains('active')));
   await page.locator('#undo-inline-btn').tap();
   assert.equal(await active(),before,'undo drag');
-  await zoom.tap();
+  await page.locator('#table-all').tap();
   assert.equal(await page.locator('.table-zone-frame:visible').count(),5);
   assert.deepEqual(errors,[]);
   console.log('PASS tablet preview, transform, cancel, zoom, direct placement and undo',width);
@@ -329,6 +386,8 @@ async function testTabletPlacement(width,height) {
     await page.close();
   }
   for (const [w,h] of [[1024,768],[768,1024],[960,540],[600,960]]) await testTabletViews(w,h);
+  await testLoosePiece(390,680);
+  await testLoosePiece(768,1024);
   await testTabletPlacement(1024,768);
   await testTabletPlacement(768,1024);
   const {page,errors}=await open(390,844,true);
