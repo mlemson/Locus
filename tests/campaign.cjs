@@ -9,6 +9,7 @@ const {chromium} = require('playwright');
   try {
     const page = await browser.newPage({viewport:{width:1366,height:768},hasTouch:true});
     page.setDefaultTimeout(5000);
+    page.setDefaultNavigationTimeout(20000);
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(() => localStorage.setItem('locus_tutorial_v1_done','1'));
     await page.goto(process.env.LOCUS_TEST_URL || pathToFileURL(path.resolve(__dirname,'../index.html')).href);
@@ -58,7 +59,7 @@ const {chromium} = require('playwright');
       hand:currentHand.map(c => [c.blueprintId,c.shapeName,c.color.name,!!c.isDeckCopy,!!c.isLuckyCopy]),
       pile:drawPile.map(c => c.blueprintId),
       cells:[...document.querySelectorAll('#board .cell:not(.void-cell)')].map(c =>
-        [c.dataset.x,c.dataset.y,c.classList.contains('gold-cell'),c.classList.contains('bold-cell'),
+        [c.dataset.zoneId,c.dataset.x,c.dataset.y,c.classList.contains('gold-cell'),c.classList.contains('bold-cell'),
           c.classList.contains('active'),c.classList.contains('portal-cell'),c.classList.contains('end-cell'),c.querySelector('.symbol')?.className].join('/'))
     }));
     for (const level of [1,12,22]) {
@@ -176,9 +177,11 @@ const {chromium} = require('playwright');
       saveGameState();
     });
     const resume = await snapshot();
-    await page.reload();
-    const restored = await snapshot();
-    for (const key of Object.keys(resume)) assert.deepEqual(restored[key],resume[key],'Citadel ' + key);
+    for (let attempt=1; attempt<=3; attempt++) {
+      await page.reload();
+      const restored = await snapshot();
+      for (const key of Object.keys(resume)) assert.deepEqual(restored[key],resume[key],'Citadel reload ' + attempt + ' ' + key);
+    }
     assert.deepEqual(await page.evaluate(() => [nonGoldenCardPlayedThisTurn,cardsPlayedThisTurn,freePlacementsRemaining,bonusInventory.green]),[true,1,1,3]);
     const end = await page.evaluate(() => {
       startLevel(1);

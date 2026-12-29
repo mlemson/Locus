@@ -18780,16 +18780,25 @@ let shopLevel2Used = false;
 				return pickPool[Math.floor(Math.random() * pickPool.length)];
 			};
 			const pickInteriorToRemove = () => {
-				const candidates = Array.from(clusterSet).filter(i => i !== centerIdx);
-				// Prefer interior (higher degree), then closer-to-center (creates holes), then random.
-				candidates.sort((a, b) => {
-					const d = neighborCount(b, clusterSet) - neighborCount(a, clusterSet);
-					if (d) return d;
-					const dc = distFromCenter(a) - distFromCenter(b);
-					if (dc) return dc;
-					return Math.random() - 0.5;
-				});
-				for (const idx of candidates) {
+				// A random Array.sort comparator consumes different numbers of seeded
+				// draws across browsers and even on reload. Use a fixed insertion order
+				// for these small grids so a saved board replays the same tie breaks.
+				const candidates = [];
+				for (const idx of clusterSet) {
+					if (idx === centerIdx) continue;
+					const degree = neighborCount(idx, clusterSet);
+					const distance = distFromCenter(idx);
+					let lo = 0, hi = candidates.length;
+					while (lo < hi) {
+						const mid = (lo + hi) >> 1;
+						const other = candidates[mid];
+						const order = other.degree - degree || distance - other.distance;
+						if (order < 0 || (order === 0 && Math.random() < 0.5)) hi = mid;
+						else lo = mid + 1;
+					}
+					candidates.splice(lo, 0, {idx, degree, distance});
+				}
+				for (const {idx} of candidates) {
 					if (canRemove(idx)) return idx;
 				}
 				return null;
@@ -19358,6 +19367,8 @@ let shopLevel2Used = false;
 	  window.scoredYellowColumns = new Set();
 	  window.scoredYellowDiagonals = new Set();
 	  window.scoredYellowSegments = new Set();
+	  window.scoredYellowSegmentPoints = new Map();
+	  window.scoredYellowRings = new Map();
 	window['blue-grid-scoredRows'] = new Map();
 	window['blue-grid-scoredTargets'] = new Map();
 	window['blue-grid-rowPlacements'] = new Map();

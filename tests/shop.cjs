@@ -176,6 +176,40 @@ const {chromium} = require('playwright');
       await click('#shop-modal-skip');
       assert.equal((await state())[1],0);
       console.log('PASS golden and multicolour rewards');
+      if (!touch) {
+        // The middle 2x2 square completes the innermost yellow ring in world 3.
+        // Neither the purchase nor the next board should undo that ring.
+        for (const name of ['geel','multikleur',null]) {
+          const scores = await page.evaluate(name => {
+            startLevel(28,{openingSeed:123});
+            const score = () => Number(document.getElementById('yellow-score').textContent);
+            const zone = document.getElementById('yellow-zone');
+            const square = [[1,1],[1,1]];
+            const yellow = colors.find(c => c.name==='geel');
+            placeShape(zone,5,5,square,yellow);
+            const earned = score();
+            currentLevel = 29;
+            resetCoins();
+            for(let i=0;i<20;i++) addCoin();
+            openShopModal(()=>startLevel(29,{openingSeed:124}));
+            if (name) {
+              const offer = createShopCard();
+              offer.color = colors.find(c => c.name===name);
+              handleShopPurchase(offer,6,document.querySelector('.shop-card-fixed'));
+              if (ownedDeckBlueprints.at(-1).blueprintId!==offer.blueprintId) throw Error('purchase failed: '+name);
+            }
+            const shop = score();
+            skipShop();
+            const opening = score();
+            updateScore();
+            const afterRefresh = score();
+            placeShape(zone,5,5,square,yellow);
+            return [earned,shop,opening,afterRefresh,score()];
+          },name);
+          assert.deepEqual(scores,[12,12,0,0,12],'yellow ring after shop: '+name);
+        }
+        console.log('PASS yellow ring after yellow purchase, wildcard purchase and skipping');
+      }
       await page.close();
     }
     assert.deepEqual(errors,[]);
