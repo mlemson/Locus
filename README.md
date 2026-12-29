@@ -6,7 +6,7 @@ in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
 
 [Alle kleuren staand](docs/tablet-overzicht-staand.png) · [Alle kleuren liggend](docs/tablet-alle.png) · [Duo](docs/tablet-duo.png) · [Slepen staand](docs/tablet-staand.png) · [Slepen liggend](docs/tablet-liggend.png)
 
-[Draaien en spiegelen op de telefoon](docs/telefoon-draaien.png) · [Draaien en spiegelen op de tablet](docs/tablet-draaien.png)
+[Draaien en spiegelen op de telefoon](docs/telefoon-draaien.png) · [Draaien en spiegelen op de tablet](docs/tablet-draaien.png) · [Bonus op tablet](docs/tablet-bonus.png) · [Bonus op telefoon](docs/telefoon-bonus.png)
 
 ## Indeling en bediening
 
@@ -26,8 +26,10 @@ in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
   stippellijn betekent dat de vorm daar niet past. De zet telt meteen bij
   loslaten op een geldige plek.
 - Laat je naast het raster of op een ongeldige plek los, dan blijft het
-  blokje liggen met twee knoppen ernaast voor **draaien** en **spiegelen**.
-  Je kunt het weer oppakken en verslepen. Dit kost geen kaart.
+  blokje liggen met knoppen voor **draaien**, **spiegelen** en **annuleren**.
+  Pak het blokje opnieuw op om het te verslepen.
+- Een bonusblokje kun je vanuit de bonusbalk slepen of aantikken. Het rode
+  kruisje annuleert de selectie. Pas bij plaatsing verbruik je de bonus.
 - Je kunt ook eerst de kaart aantikken. Gebruik de ronde pijl om te draaien en
   de twee driehoekjes om te spiegelen. Tik daarna op het bord om de kaart
   direct te plaatsen. Het kruisje annuleert de selectie. Na een zet kun je

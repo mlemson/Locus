@@ -12121,9 +12121,9 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 
 	</style>
 	<link rel="stylesheet" href="responsive.css?v=20260914-final1">
-	<link rel="stylesheet" href="world-table.css?v=20261229-1">
+	<link rel="stylesheet" href="world-table.css?v=20261229-3">
 	<link rel="stylesheet" href="world4-citadel.css?v=20261220-1">
-	<script src="world-table.js?v=20261229-1"></script>
+	<script src="world-table.js?v=20261229-3"></script>
 	<script src="world4-citadel.js?v=20261220-1"></script>
 	<script src="world4-polish.js?v=20261220-1"></script>
 	<script>
@@ -16708,10 +16708,54 @@ let shopLevel2Used = false;
 		return true;
 	}
 
+	// The same drag is used when picking a bonus up from the tray or the board.
+	function beginTableBonusDrag(event) {
+		document.getElementById('bonus-inventory').setPointerCapture(event.pointerId);
+		window.LocusTable.clearDraft();
+		const block = makeDraggable(selectedShape, selectedColor);
+		block.classList.add('bonus-draggable');
+		const overlay = document.getElementById('drag-overlay');
+		overlay.appendChild(block);
+		overlay.style.display = 'block';
+		draggedBlock = block;
+		draggedShape = block._shape;
+		draggedColor = selectedColor;
+		resetDragBlockGap();
+		beginPointerDrag(event);
+		startGlobalDragVisuals();
+		const metrics = getDragBlockCellMetrics(block);
+		({ offsetX, offsetY } = computeShapeCenterOffsets(draggedShape, metrics));
+		setElPos(block, event.clientX - offsetX, event.clientY - offsetY - getFingerLiftOffsetY(event));
+		updateUndoButton();
+	}
+
+	function selectTableBonus(event, colorKey) {
+		if (!event.isPrimary || event.button !== 0) return;
+		const free = colorKey === 'free';
+		if (free ? freePlacementsRemaining <= 0 : !bonusInventory[colorKey]) return;
+		event.preventDefault();
+		event.stopPropagation();
+		if (activeBonusPlacement?.colorKey === colorKey) return runInlineCancelAction();
+		if (activeBonusPlacement || selectedCardElement || draggedBlock) {
+			cleanupDragState({ clearBonus:true, updateInventory:true, hidePreview:true });
+		}
+		const meta = getBonusMeta(colorKey);
+		selectedColor = free ? { name:'multikleur', code:'rainbow' } : { name:meta.colorName, code:meta.colorCode };
+		selectedShape = free ? [[1]] : getBonusShape(colorKey);
+		activeBonusPlacement = { colorKey, tableBonus:true, shape:cloneShape(selectedShape) };
+		if (!free && document.body.classList.contains('table-phone')) autoZoomToColorZone(selectedColor);
+		rotateButton.disabled = mirrorButton.disabled = false;
+		markActiveBonusButton(colorKey);
+		beginTableBonusDrag(event);
+	}
+
 	function onBonusPointerDown(event) {
 		const badge = event.target.closest('.bonus-badge');
 		if (!badge) return;
 		const colorKey = badge.dataset.bonusKey;
+		if (document.body.matches('.table-tablet,.table-phone') && (event.pointerType === 'touch' || event.pointerType === 'pen')) {
+			return selectTableBonus(event, colorKey);
+		}
 		
 		// Handle gratis plaatsing
 		if (colorKey === 'free') {
@@ -21507,7 +21551,7 @@ document.addEventListener('keydown', ev => {
   const hasShape = draggedBlock || (selectedShape && selectedColor);
   if (!hasShape) return;
   
-  if (ev.key === 'Escape' && draggedBlock) {
+  if (ev.key === 'Escape' && (draggedBlock || activeBonusPlacement?.tableBonus)) {
 	ev.preventDefault();
 	if (activeBonusPlacement) {
 		cancelActiveBonusPlacement();
@@ -21601,7 +21645,7 @@ function processDragPointerMove(ev) {
 	const touchOffsetY = getFingerLiftOffsetY(ev);
 	setElPos(draggedBlock, cursorX - offsetX, cursorY - offsetY - touchOffsetY);
 
-	if (isTouchPointer && document.body.matches('.table-tablet,.table-phone') && !activeBonusPlacement && selectedCardElement) {
+	if (isTouchPointer && document.body.matches('.table-tablet,.table-phone') && window.LocusTable.selectedPiece()) {
 		// Show a snapped footprint instead of a second, finger-obscured piece.
 		draggedBlock.style.pointerEvents = 'none';
 		draggedBlock.style.opacity = window.LocusTable.dragPreview(cursorX, cursorY, touchOffsetY) ? '0' : '1';
@@ -21836,11 +21880,12 @@ document.addEventListener('pointermove', ev => {
 		const bonusContext = activeBonusPlacement;
 		const isMobileLayout = window.innerWidth <= MOBILE_BREAKPOINT;
 		const isTouchDevice = ev.pointerType === 'touch' || ev.pointerType === 'pen';
-		if (isTouchDevice && document.body.matches('.table-tablet,.table-phone') && !bonusContext && selectedCardElement) {
+		if (isTouchDevice && document.body.matches('.table-tablet,.table-phone') && window.LocusTable.selectedPiece()) {
 			suppressCardSelectUntil = Date.now() + 350;
 			const moved = dragHasMoved;
 			releaseDragKeepSelection();
 			if (moved) window.LocusTable.finishPreview(ev);
+			else if (bonusContext?.tableBonus) window.LocusTable.parkPiece(ev.clientX,ev.clientY);
 			else window.LocusTable.clearDraft();
 			return;
 		}
@@ -22200,6 +22245,7 @@ document.addEventListener('pointermove', ev => {
 		stopGlobalDragVisuals();
 		if (!selectedCardElement && !activeBonusPlacement && rotateButton) {
 		  rotateButton.disabled = true;
+		  if (mirrorButton) mirrorButton.disabled = true;
 		}
 		if (hadInteractiveDrag) {
 			scheduleUndoInlineRestore(220);
@@ -32104,6 +32150,7 @@ document.addEventListener('pointerdown', ev => {
 		const newShape = rotateShape(currentShape);
 		selectedShape = newShape;
 		activeBonusPlacement.shape = cloneShape(newShape);
+		if (activeBonusPlacement.tableBonus) window.LocusTable.schedule();
 		if (draggedBlock) {
 			rotateDraggedBlockInPlace(newShape, draggedColor || selectedColor);
 			try { addCardControlButtons(); } catch (e) {}
@@ -32160,6 +32207,7 @@ document.addEventListener('pointerdown', ev => {
 		const newShape = mirrorShape(currentShape);
 		selectedShape = newShape;
 		activeBonusPlacement.shape = cloneShape(newShape);
+		if (activeBonusPlacement.tableBonus) window.LocusTable.schedule();
 		if (draggedBlock) {
 			const nextShape = cloneShape(newShape);
 			draggedShape = nextShape;

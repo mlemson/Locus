@@ -217,7 +217,7 @@ body.table-ui.table-phone #table-app#table-app .score-total { margin:0 !importan
 body.table-ui.table-phone #table-app#table-app .score-total .label { font-size:9px; }
 body.table-ui.table-phone #table-app#table-app :is(.total-score,#collected-coins) { font-size:18px !important; }
 body.table-ui.table-phone #table-app#table-app #bonus-inventory { flex-wrap:nowrap !important; gap:2px !important; overflow:auto; scrollbar-width:none; justify-content:space-between; }
-body.table-ui.table-phone #table-app#table-app .bonus-badge { flex:0 0 34px; width:34px !important; min-width:32px !important; max-width:34px !important; }
+body.table-ui.table-phone #table-app#table-app #bonus-inventory .bonus-badge { flex:1 1 34px !important; min-width:0 !important; max-width:34px !important; padding:0 !important; margin:0 !important; }
 body.table-ui.table-phone #table-app#table-app .table-score-details { display:block; position:absolute; inset:0 auto 0 0; width:70px; height:100%; opacity:0; z-index:3; cursor:pointer; }
 body.table-ui.table-phone #table-app#table-app.table-scores-open #scoreboard { position:absolute; bottom:0; left:0; width:160px !important; z-index:30; padding:12px !important; background:#132b3f !important; }
 body.table-ui.table-phone #table-app#table-app.table-scores-open #scoreboard .score-row { display:flex !important; }
@@ -924,19 +924,16 @@ body.table-ui:is(.table-tablet,.table-phone):not(.world-4) #table-app#table-app 
   background:linear-gradient(155deg,#ffffff1f,transparent 48%,#122c3e12),var(--zone-tint);
   & > .zone { background:transparent !important; }
 }
-/* The tabs already identify the colour and score. Only a small info button
-   stays in the frame, above the first row and outside the scrolling map. */
+/* Let the map and its edge fades fill the same frame. The info button
+   floats in the corner without reserving a title strip. */
 body.table-tablet #table-app#table-app #board[data-expanded] .table-zone-frame {
   grid-area:1 / 1 / -1 / -1 !important;
 }
 body.table-ui:is(.table-tablet,.table-phone) #table-app#table-app {
-  --zone-inset:18px;
   & .table-zone-label { display:none !important; }
-  & #board .table-zone-frame > .zone {
-    inset:var(--zone-inset) 0 0 !important; height:calc(100% - var(--zone-inset)) !important;
-    box-shadow:none !important;
-  }
-  & .table-zone-frame::after { top:var(--zone-inset); }
+  & #board .table-zone-frame > .zone { box-shadow:none !important; }
+  /* Leave the corner cell available for both tap and drag placement. */
+  &:has(#undo-inline-btn.is-cancel-mode) #board .zone-info-btn { visibility:hidden !important; }
   & #board .table-zone-frame > .zone-info-btn {
     width:30px !important; height:26px !important; min-width:30px !important; min-height:26px !important;
     top:0 !important; right:0 !important; padding:0 !important; z-index:23;
@@ -946,7 +943,7 @@ body.table-ui:is(.table-tablet,.table-phone) #table-app#table-app {
   & .table-zone-frame[data-info-open=true] > .zone-info-popover {
     opacity:1; visibility:visible; pointer-events:auto; top:26px; max-height:calc(100% - 34px); overflow:auto;
   }
-  & #card-options .card-option { touch-action:none !important; }
+  & #card-options .card-option, & #bonus-inventory .bonus-badge:enabled { touch-action:none !important; }
   & .table-zone-frame .cell[data-placement] {
     --tile:var(--piece-tint,var(--zone-tint));
     z-index:6; opacity:1 !important;
@@ -970,7 +967,6 @@ body.table-tablet #table-app#table-app {
 }
 /* Short phone screens have space beside the grid for the info button. */
 body.table-ui.table-phone.table-landscape #table-app#table-app {
-  --zone-inset:0px;
   & #board .table-zone-frame > .zone { padding:6px 30px 12px !important; }
 }
 body.table-ui #table-loose-piece {
@@ -991,7 +987,10 @@ body.table-ui #table-loose-piece {
   background:linear-gradient(#304d67,#20374c); color:#f1f8ff;
   border:1px solid #d5e8ff24; border-radius:10px; touch-action:manipulation;
 }
-#table-piece-tools button:active { background:#416686; }
+#table-piece-tools .piece-cancel {
+  background:linear-gradient(#68383d,#46232a); border-color:#ee929277; color:#fff1ef;
+}
+#table-piece-tools button:active { filter:brightness(1.25); }
 #table-piece-tools button svg {
   display:block; width:23px; height:23px; fill:none; stroke:currentColor;
   stroke-width:2; stroke-linecap:round; stroke-linejoin:round;
@@ -1096,12 +1095,12 @@ body.table-ui.table-tablet #table-app#table-app {
     content:''; width:6px; height:6px; border:solid white; border-width:0 2px 2px 0;
     transform:rotate(var(--angle));
   }
-  & .table-edge-top { top:19px; --angle:-135deg; }
+  & .table-edge-top { top:2px; --angle:-135deg; }
   & .table-edge-bottom { bottom:2px; --angle:45deg; }
   & .table-edge-left { left:2px; --angle:135deg; }
   & .table-edge-right { right:2px; --angle:-45deg; }
   & :is(.table-edge-top,.table-edge-bottom) { left:calc(50% - 11px); }
-  & :is(.table-edge-left,.table-edge-right) { top:calc(50% + 6px); }
+  & :is(.table-edge-left,.table-edge-right) { top:calc(50% - 11px); }
   & .table-zone-frame::after { opacity:.64; }
   & #table-hand, & #table-status {
     position:static !important; width:100% !important; height:auto !important;

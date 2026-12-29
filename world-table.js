@@ -37,11 +37,16 @@
       if (!e.touches.length && control.contains(document.elementFromPoint(touch.clientX,touch.clientY))) control.click();
     }, {passive:false});
   }
-  // An off-grid drop keeps the hand card selected. Its floating copy never
+  function selectedPiece() {
+    if (activeBonusPlacement) return activeBonusPlacement.tableBonus ? activeBonusPlacement : null;
+    return selectedCardElement?.isConnected ? selectedCardElement : null;
+  }
+  // An off-grid drop keeps the piece selected. Its floating copy never
   // occupies a cell, so changing the shape cannot accidentally play it.
   function parkPiece(x,y) {
-    const card = selectedCardElement;
-    if (!card || !selectedShape || !selectedColor) return;
+    clearDraft();
+    const source = selectedPiece();
+    if (!source || !selectedShape || !selectedColor) return;
     const piece = document.createElement('div');
     piece.id = 'table-loose-piece';
     const tools = document.createElement('div');
@@ -53,39 +58,47 @@
       const control = button(action.title,'','piece-'+id);
       control.append(action.querySelector('svg').cloneNode(true));
       control.onclick = () => {
-        if (card !== selectedCardElement) return clearDraft();
+        if (source !== selectedPiece()) return clearDraft();
         action.click();
         positionLoosePiece();
       };
       enableQuickTap(control);
       tools.append(control);
     }
+    const cancel = button('Annuleer blok','','piece-cancel');
+    cancel.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    cancel.onclick = () => {
+      if (source === selectedPiece()) runInlineCancelAction();
+    };
+    enableQuickTap(cancel);
+    tools.append(cancel);
     // Wait for a drag so a light tap leaves the piece and its controls in place.
     let start;
     piece.addEventListener('pointerdown', e => {
-      if (e.button !== 0 || !e.isPrimary || card !== selectedCardElement) return;
+      if (e.button !== 0 || !e.isPrimary || source !== selectedPiece()) return;
       e.preventDefault();
       piece.setPointerCapture(e.pointerId);
       start = e;
     });
     piece.addEventListener('lostpointercapture', () => { start = null; });
     piece.addEventListener('pointermove', e => {
-      if (start?.pointerId !== e.pointerId || card !== selectedCardElement) return;
+      if (start?.pointerId !== e.pointerId || source !== selectedPiece()) return;
       if (Math.abs(e.clientX-start.clientX)+Math.abs(e.clientY-start.clientY) < 10) return;
-      card.setPointerCapture(e.pointerId);
-      selectCard(card, selectedShape, selectedColor, {
+      if (source.tableBonus) return beginTableBonusDrag(start);
+      source.setPointerCapture(e.pointerId);
+      selectCard(source, selectedShape, selectedColor, {
         forceDrag:true, clientX:start.clientX, clientY:start.clientY, pointerId:e.pointerId, pointerType:e.pointerType
       });
     });
     document.body.append(piece, tools);
-    loose = {card,piece,tools,x,y};
+    loose = {source,piece,tools,x,y};
     positionLoosePiece();
   }
   function positionLoosePiece() {
     if (!loose) return;
-    const {card,piece,tools,x,y} = loose;
-    if (!enabled() || !(tablet || phone) || card !== selectedCardElement || !card.isConnected ||
-        !selectedShape || !selectedColor || activeBonusPlacement) return clearDraft();
+    const {source,piece,tools,x,y} = loose;
+    if (!enabled() || !(tablet || phone) || source !== selectedPiece() ||
+        !selectedShape || !selectedColor) return clearDraft();
     const size = cellSize(zoneForColor(selectedColor));
     if (loose.shape !== selectedShape || loose.size !== size) {
       renderBlock(piece,selectedShape,selectedColor);
@@ -119,12 +132,13 @@
     draft = null;
   }
   function currentDraft() {
-    return (phone || tablet) && draft && draft.card === selectedCardElement && draft.card.isConnected &&
+    return (phone || tablet) && draft && draft.source === selectedPiece() &&
       draft.anchor.isConnected && draft.anchor.getClientRects().length && selectedShape && selectedColor;
   }
   function previewAt(anchor) {
-    if (!anchor || !selectedCardElement || !selectedShape || !selectedColor) return clearDraft();
-    if (draft?.anchor === anchor && draft.shape === selectedShape && draft.card === selectedCardElement) return;
+    const source = selectedPiece();
+    if (!anchor || !source || !selectedShape || !selectedColor) return clearDraft();
+    if (draft?.anchor === anchor && draft.shape === selectedShape && draft.source === source) return;
     clearDraft();
     const zone = anchor.closest('.zone');
     const bounds = getSolidShapeBounds(selectedShape);
@@ -145,7 +159,7 @@
       anchor.dataset.placement = 'blocked';
       cells.push(anchor);
     }
-    draft = {anchor,zone,x,y,cells,valid,shape:selectedShape,card:selectedCardElement};
+    draft = {anchor,zone,x,y,cells,valid,shape:selectedShape,source};
   }
   // Release only plays the visible footprint. Never search for a different
   // destination when a finger leaves the grid or a move is invalid.
@@ -442,9 +456,11 @@
         // One tap, one placement: the compatibility click is suppressed below.
         suppressedUntil = performance.now() + 400;
         const cell = e.target.closest('.cell:not(.void-cell):not([data-disabled=true])');
-        if (tablet && selectedCardElement && !activeBonusPlacement) {
+        if ((tablet && selectedPiece()) || activeBonusPlacement?.tableBonus) {
+          const parked = loose;
           previewAt(cell);
           finishPreview();
+          if (parked && parked.source === selectedPiece()) parkPiece(parked.x,parked.y);
         } else if (typeof handleTouchCellPlacement === 'function') handleTouchCellPlacement(e);
         e.stopImmediatePropagation();
       }
@@ -839,7 +855,7 @@
     const zone = node?.closest?.('.table-zone-frame')?.querySelector(':scope > .zone') || node || frames.get(focused)?.zone;
     return parseFloat(zone && getComputedStyle(zone).getPropertyValue('--cell-size')) || 26;
   }
-  window.LocusTable = {enabled, layout, schedule, focus, suspend, fitCards, zoneForColor, cellSize, clearDraft, dragPreview, finishPreview};
+  window.LocusTable = {enabled, layout, schedule, focus, suspend, fitCards, zoneForColor, cellSize, selectedPiece, parkPiece, clearDraft, dragPreview, finishPreview};
   addEventListener('resize', schedule);
   document.addEventListener('DOMContentLoaded', schedule);
 })();

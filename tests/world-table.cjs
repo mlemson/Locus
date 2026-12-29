@@ -63,6 +63,11 @@ async function testTabletViews(width,height) {
   await page.waitForTimeout(500);
   await page.locator('#card-options .card-option').nth(2).waitFor();
   await shot('all');
+  const gaps=await fields.evaluateAll(frames=>frames.map(frame=>{
+    const zone=frame.querySelector(':scope > .zone');
+    return [zone.offsetTop,frame.clientHeight-zone.clientHeight,getComputedStyle(frame,'::after').top];
+  }));
+  for (const gap of gaps) assert.deepEqual(gap,[0,0,'0px'],'map and edge fade fill the frame');
   const purple=await page.locator('#purple-zone').boundingBox();
   const grid=await page.locator('#purple-grid').boundingBox();
   const inset=(outer,inner)=>[inner.x-outer.x,inner.y-outer.y,outer.x+outer.width-inner.x-inner.width,outer.y+outer.height-inner.y-inner.height];
@@ -156,7 +161,8 @@ async function testLoosePiece(width,height) {
   await loose.waitFor();
   assert.equal(await info.getAttribute('aria-expanded'),'false');
   await loose.tap();
-  assert.equal(await tools.locator('button').count(),2);
+  assert.equal(await info.isVisible(),false,'the corner stays playable during selection');
+  assert.equal(await tools.locator('button').count(),3);
   assert.equal(await active(),before);
   if (process.env.SCREENSHOT_DIR) {
     fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});
@@ -173,6 +179,7 @@ async function testLoosePiece(width,height) {
   const cell=(x,y)=>page.locator(`#purple-zone .cell[data-x="${x}"][data-y="${y}"]`);
   await drag(loose,cell(3,3),await page.evaluate(()=>TOUCH_FINGER_LIFT_PX));
   assert.equal(await active(),before+3,'picked up and placed once');
+  assert.equal(await info.isVisible(),true,'info returns after placement');
   assert.ok(await cell(4,4).evaluate(el=>el.classList.contains('active')));
   assert.ok(await cell(3,4).evaluate(el=>!el.classList.contains('active')));
   assert.equal(await page.locator('#table-loose-piece,#table-piece-tools,#table-placement').count(),0);
@@ -181,10 +188,65 @@ async function testLoosePiece(width,height) {
   await preparePurpleCard(page);
   await drag(card,point);
   await loose.waitFor();
-  await page.locator('#undo-inline-btn').tap();
+  await tools.locator('.piece-cancel').tap();
   assert.equal(await page.locator('#table-loose-piece,#table-piece-tools').count(),0,'cancel');
   assert.deepEqual(errors,[]);
   console.log('PASS compact zones, rotate, mirror, pick up, release, undo, cancel',width);
+  await page.close();
+}
+async function testBonusTools(width,height) {
+  const {page,errors}=await open(width,height,true);
+  await page.evaluate(()=>{
+    startLevel(1,{openingSeed:123});
+    setBonusUpgraded('purple',true);
+    bonusInventory.purple=2;
+    updateBonusInventoryUI();
+  });
+  const drag=await touchDrag(page);
+  const badge=page.locator('#bonus-inventory [data-bonus-key=purple]');
+  const loose=page.locator('#table-loose-piece'), tools=page.locator('#table-piece-tools');
+  const cancel=tools.locator('.piece-cancel');
+  const state=()=>page.evaluate(()=>[bonusInventory.purple, currentHand.length, cardPlacementHistory.length]);
+  const before=await state();
+  await badge.tap();
+  await loose.waitFor();
+  assert.equal(await tools.locator('button').count(),3);
+  assert.equal(await page.locator('.card-control-btn:visible').count(),0);
+  await cancel.tap();
+  assert.deepEqual(await state(),before);
+  assert.equal(await loose.count(),0);
+  assert.equal(await page.evaluate(()=>activeBonusPlacement),null);
+  const board=await page.locator('#board').boundingBox();
+  const edge={boundingBox:()=>({x:board.x+4,y:board.y+board.height*.7,width:0,height:0})};
+  await drag(badge,edge);
+  await loose.waitFor();
+  if (process.env.SCREENSHOT_DIR) {
+    fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});
+    await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,`bonus-${width}.png`)});
+  }
+  await tools.locator('.piece-rotate').tap();
+  assert.deepEqual(await page.evaluate(()=>activeBonusPlacement.shape),[[2,1,1]]);
+  await tools.locator('.piece-mirror').tap();
+  assert.deepEqual(await page.evaluate(()=>activeBonusPlacement.shape),[[1,1,2]]);
+  assert.deepEqual(await state(),before);
+  const cell=page.locator('#purple-zone .cell[data-x="3"][data-y="3"]');
+  await drag(loose,cell,await page.evaluate(()=>TOUCH_FINGER_LIFT_PX),async()=>{
+    assert.equal(await page.locator('[data-placement=valid]').count(),2);
+    assert.equal(await page.locator('[data-placement=optional]').count(),1);
+  });
+  assert.deepEqual(await state(),[before[0]-1,before[1],before[2]+1]);
+  assert.equal(await page.locator('#table-loose-piece,#table-piece-tools').count(),0);
+  await page.locator('#undo-inline-btn').tap();
+  assert.deepEqual(await state(),before);
+  await page.evaluate(()=>{freePlacementsRemaining=1;updateBonusInventoryUI()});
+  await page.locator('#bonus-inventory [data-bonus-key=free]').tap();
+  await cancel.tap();
+  assert.equal(await page.evaluate(()=>freePlacementsRemaining),1);
+  await badge.tap();
+  await cell.tap();
+  assert.deepEqual(await state(),[before[0]-1,before[1],before[2]+1]);
+  assert.deepEqual(errors,[]);
+  console.log('PASS bonus controls, cancel, rotation, mirror, optional cell, placement, undo, free bonus',width);
   await page.close();
 }
 async function testTabletPlacement(width,height) {
@@ -226,7 +288,7 @@ async function testTabletPlacement(width,height) {
     assert.ok(await page.locator('[data-placement=blocked]').count(),'no valid footprint at the corner');
   });
   assert.equal(await active(),before,'invalid drops do not play');
-  assert.equal(await page.locator('#table-piece-tools button:visible').count(),2);
+  assert.equal(await page.locator('#table-piece-tools button:visible').count(),3);
   await drag(card,cell(3,4),lift,async()=>{
     assert.equal(await cell(3,4).getAttribute('data-placement'),'valid');
     assert.equal(await page.locator('[data-placement=valid]').count(),3);
@@ -386,6 +448,8 @@ async function testTabletPlacement(width,height) {
     await page.close();
   }
   for (const [w,h] of [[1024,768],[768,1024],[960,540],[600,960]]) await testTabletViews(w,h);
+  await testBonusTools(390,680);
+  await testBonusTools(768,1024);
   await testLoosePiece(390,680);
   await testLoosePiece(768,1024);
   await testTabletPlacement(1024,768);
