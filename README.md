@@ -29,8 +29,10 @@ in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
   blokje liggen met knoppen voor **draaien**, **spiegelen** en **annuleren**.
   Pak het blokje opnieuw op om het te verslepen.
 - Sleep een bonusblokje vanuit de bonusbalk of tik het aan. De ronde pijl
-  draait het blokje en het rode kruisje annuleert de selectie. Pas bij
-  plaatsing verbruik je de bonus. Bij een puntendoel voor alle vijf de
+  draait het blokje en het rode kruisje annuleert de selectie. Laat je het
+  naast een vakje los, pak dan het losse blokje op of sleep dezelfde bonus
+  opnieuw uit de balk. Pas bij plaatsing verbruik je de bonus.
+  Bij een puntendoel voor alle vijf de
   kleuren begin je met twee bonusblokjes per kleur.
 - Je kunt ook eerst de kaart aantikken. Gebruik de ronde pijl om te draaien en
   de twee driehoekjes om te spiegelen. Tik daarna op het bord om de kaart

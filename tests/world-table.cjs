@@ -194,6 +194,64 @@ async function testLoosePiece(width,height) {
   console.log('PASS compact zones, rotate, mirror, pick up, release, undo, cancel',width);
   await page.close();
 }
+async function testRedBonusRetry(width,height) {
+  const {page,errors}=await open(width,height,true);
+  await page.evaluate(()=>{
+    startLevel(7,{openingSeed:123,openingObjective:'level-7-all-colors-10'});
+    drawPile=[];
+    nonGoldenCardPlayedThisTurn=true;
+    cardsPlayedThisTurn=1;
+    applyTurnCardLocks();
+    updateDrawButtonState();
+  });
+  await page.locator('.table-tab[aria-controls=red-zone]').tap();
+  const badge=page.locator('.bonus-badge[data-bonus-key=red]');
+  const loose=page.locator('#table-loose-piece');
+  const drag=await touchDrag(page);
+  const lift=await page.evaluate(()=>TOUCH_FINGER_LIFT_PX);
+  const state=()=>page.evaluate(()=>[
+    bonusInventory.red, document.querySelectorAll('#red-zone .cell.active').length,
+    document.querySelectorAll('#table-loose-piece').length,document.querySelectorAll('#table-piece-tools').length,
+    document.querySelectorAll('.draggable,[data-placement]').length, isPointerDragging
+  ]);
+  const first=await page.locator('#red-grid1').boundingBox();
+  const gap={boundingBox:()=>({x:first.x+first.width+6,y:first.y+first.height/2,width:0,height:0})};
+  const cell=page.locator('#red-grid2 .cell:not(.void-cell,.gold-cell):empty').first();
+  const tray=await badge.boundingBox();
+  const mouseStart=async()=>{
+    await page.mouse.move(tray.x+tray.width/2,tray.y+tray.height/2);
+    await page.mouse.down();
+    const {x,y}=gap.boundingBox();
+    await page.mouse.move(x,y,{steps:5});
+  };
+  // Mouse-compatible input on a touch screen used to leave a legacy preview behind.
+  await mouseStart();
+  await page.mouse.up();
+  assert.deepEqual(await state(),[2,0,1,1,0,false]);
+  await drag(loose,gap,lift);
+  assert.deepEqual(await state(),[2,0,1,1,0,false]);
+  await drag(loose,cell,lift);
+  assert.deepEqual(await state(),[1,1,0,0,0,false]);
+  await page.locator('#undo-inline-btn').tap();
+  assert.deepEqual(await state(),[2,0,0,0,0,false]);
+  // Losing capture before release must not leave the board locked.
+  await mouseStart();
+  await page.evaluate(()=>document.getElementById('bonus-inventory').releasePointerCapture(dragPointerId));
+  await page.mouse.move(first.x+4,first.y+4);
+  await page.mouse.up();
+  assert.deepEqual(await state(),[2,0,0,0,0,false]);
+  await drag(badge,gap,lift);
+  assert.deepEqual(await state(),[2,0,1,1,0,false]);
+  await drag(badge,cell,lift);
+  assert.deepEqual(await state(),[1,1,0,0,0,false]);
+  await drag(badge,cell,lift);
+  assert.deepEqual(await state(),[1,1,1,1,0,false],'occupied cell keeps exactly one bonus ready');
+  await page.locator('#table-piece-tools .piece-cancel').tap();
+  assert.deepEqual(await state(),[1,1,0,0,0,false]);
+  assert.deepEqual(errors,[]);
+  console.log('PASS level 1.7 red bonus retries, interrupted drag and single placement',width);
+  await page.close();
+}
 async function testBonusTools(width,height) {
   const {page,errors}=await open(width,height,true);
   await page.evaluate(()=>{
@@ -455,6 +513,8 @@ async function testTabletPlacement(width,height) {
     await page.close();
   }
   for (const [w,h] of [[1024,768],[768,1024],[960,540],[600,960]]) await testTabletViews(w,h);
+  await testRedBonusRetry(390,680);
+  await testRedBonusRetry(768,1024);
   await testBonusTools(390,680);
   await testBonusTools(768,1024);
   await testLoosePiece(390,680);

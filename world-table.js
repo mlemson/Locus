@@ -84,10 +84,13 @@
     piece.addEventListener('pointermove', e => {
       if (start?.pointerId !== e.pointerId || source !== selectedPiece()) return;
       if (Math.abs(e.clientX-start.clientX)+Math.abs(e.clientY-start.clientY) < 10) return;
-      if (source.tableBonus) return beginTableBonusDrag(start);
+      // Consume the pickup once, before capture moves off the parked element.
+      const origin = start;
+      start = null;
+      if (source.tableBonus) return beginTableBonusDrag(origin);
       source.setPointerCapture(e.pointerId);
       selectCard(source, selectedShape, selectedColor, {
-        forceDrag:true, clientX:start.clientX, clientY:start.clientY, pointerId:e.pointerId, pointerType:e.pointerType
+        forceDrag:true, clientX:origin.clientX, clientY:origin.clientY, pointerId:e.pointerId, pointerType:e.pointerType
       });
     });
     document.body.append(piece, tools);

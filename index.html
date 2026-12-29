@@ -12123,7 +12123,7 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 	<link rel="stylesheet" href="responsive.css?v=20260914-final1">
 	<link rel="stylesheet" href="world-table.css?v=20261229-4">
 	<link rel="stylesheet" href="world4-citadel.css?v=20261220-1">
-	<script src="world-table.js?v=20261229-4"></script>
+	<script src="world-table.js?v=20261229-5"></script>
 	<script src="world4-citadel.js?v=20261220-1"></script>
 	<script src="world4-polish.js?v=20261220-1"></script>
 	<script>
@@ -14999,6 +14999,7 @@ let shopLevel2Used = false;
 			const pointerType = ev && ev.pointerType;
 			const isTouchPointer = (pointerType === 'touch' || pointerType === 'pen');
 			if (isTouchPointer) return TOUCH_FINGER_LIFT_PX;
+			if (pointerType === 'mouse' && activeBonusPlacement?.tableBonus) return 0;
 
 			// Fallback: some mobile browsers can surface touch interactions as mouse-like events.
 			// Guard this strongly so Windows desktops with touch support don't get the lift.
@@ -15143,6 +15144,9 @@ let shopLevel2Used = false;
 	}
 
 	function beginPointerDrag({ clientX = 0, clientY = 0, pointerId = null } = {}) {
+		// Coordinates from the last drag must not suppress a quick retry at the same spot.
+		cancelPendingDragMoveFrame();
+		lastProcessedDragClientX = lastProcessedDragClientY = null;
 		isPointerDragging = true;
 		dragPointerId = (pointerId !== undefined && pointerId !== null) ? pointerId : null;
 		dragStartClientX = Number(clientX) || 0;
@@ -16713,18 +16717,25 @@ let shopLevel2Used = false;
 	}
 
 	// The same drag is used when picking a bonus up from the tray or the board.
-	function beginTableBonusDrag(event) {
-		document.getElementById('bonus-inventory').setPointerCapture(event.pointerId);
+	function beginTableBonusDrag(event, retryFromTray = false) {
+		if (!activeBonusPlacement?.tableBonus || draggedBlock) return;
+		const tray = document.getElementById('bonus-inventory');
+		tray.setPointerCapture(event.pointerId);
+		activeBonusPlacement.retryFromTray = retryFromTray;
 		window.LocusTable.clearDraft();
-		const block = makeDraggable(selectedShape, selectedColor);
-		block.classList.add('bonus-draggable');
+		// Only the tray owns this gesture. The moving copy must never intercept
+		// the grid or start another drag when the pointer changes target.
+		const block = document.createElement('div');
+		block.className = 'draggable bonus-draggable';
+		block.style.pointerEvents = 'none';
 		const overlay = document.getElementById('drag-overlay');
-		overlay.appendChild(block);
 		overlay.style.display = 'block';
+		overlay.appendChild(block);
 		draggedBlock = block;
-		draggedShape = block._shape;
+		draggedShape = selectedShape;
 		draggedColor = selectedColor;
 		resetDragBlockGap();
+		renderBlock(block, selectedShape, selectedColor);
 		beginPointerDrag(event);
 		startGlobalDragVisuals();
 		const metrics = getDragBlockCellMetrics(block);
@@ -16739,7 +16750,10 @@ let shopLevel2Used = false;
 		if (free ? freePlacementsRemaining <= 0 : !bonusInventory[colorKey]) return;
 		event.preventDefault();
 		event.stopPropagation();
-		if (activeBonusPlacement?.colorKey === colorKey) return runInlineCancelAction();
+		// Tapping the same badge cancels, dragging it retries the parked shape.
+		if (activeBonusPlacement?.tableBonus && activeBonusPlacement.colorKey === colorKey) {
+			return beginTableBonusDrag(event, true);
+		}
 		if (activeBonusPlacement || selectedCardElement || draggedBlock) {
 			cleanupDragState({ clearBonus:true, updateInventory:true, hidePreview:true });
 		}
@@ -16758,7 +16772,7 @@ let shopLevel2Used = false;
 		const badge = event.target.closest('.bonus-badge');
 		if (!badge) return;
 		const colorKey = badge.dataset.bonusKey;
-		if (document.body.matches('.table-tablet,.table-phone') && (event.pointerType === 'touch' || event.pointerType === 'pen')) {
+		if (document.body.matches('.table-tablet,.table-phone')) {
 			return selectTableBonus(event, colorKey);
 		}
 		
@@ -21606,6 +21620,13 @@ document.addEventListener('keydown', ev => {
 	- FIX NOTE: `showZoomLens(...)` uses `cursorX`/`cursorY` from the pointer event for correct positioning.
 */
 
+// A table bonus stays on the same placement path even when a browser
+// reports a mouse pointer on a touch screen or the player uses a trackpad.
+function usesTablePlacement(ev) {
+	return document.body.matches('.table-tablet,.table-phone') && window.LocusTable.selectedPiece() &&
+		(activeBonusPlacement?.tableBonus || ev.pointerType === 'touch' || ev.pointerType === 'pen');
+}
+
 function processDragPointerMove(ev) {
 	if (!draggedBlock || !isPointerDragging) return;
 	if (dragPointerId !== null && ev.pointerId !== dragPointerId) return;
@@ -21642,7 +21663,7 @@ function processDragPointerMove(ev) {
 	if (document.documentElement.style.cursor !== 'none') document.documentElement.style.cursor = 'none';
 
 	const isTouchPointer = (ev.pointerType === 'touch' || ev.pointerType === 'pen');
-	if (window.innerWidth <= MOBILE_BREAKPOINT && !isTouchPointer) {
+	if (window.innerWidth <= MOBILE_BREAKPOINT && !isTouchPointer && !activeBonusPlacement?.tableBonus) {
 		const anyVisible = !!document.querySelector('.card-control-btn.visible');
 		if (!anyVisible) addCardControlButtons();
 	}
@@ -21650,7 +21671,7 @@ function processDragPointerMove(ev) {
 	const touchOffsetY = getFingerLiftOffsetY(ev);
 	setElPos(draggedBlock, cursorX - offsetX, cursorY - offsetY - touchOffsetY);
 
-	if (isTouchPointer && document.body.matches('.table-tablet,.table-phone') && window.LocusTable.selectedPiece()) {
+	if (usesTablePlacement(ev)) {
 		// Show a snapped footprint instead of a second, finger-obscured piece.
 		draggedBlock.style.pointerEvents = 'none';
 		draggedBlock.style.opacity = window.LocusTable.dragPreview(cursorX, cursorY, touchOffsetY) ? '0' : '1';
@@ -21878,18 +21899,19 @@ document.addEventListener('pointermove', ev => {
 		if (dragPointerId !== null && ev.pointerId !== dragPointerId) return;
 		// A queued animation frame may still contain the previous finger position.
 		// Resolve the actual release point before testing a placement.
-		if (isPointerDragging && (ev.pointerType === 'touch' || ev.pointerType === 'pen')) {
+		if (isPointerDragging && (activeBonusPlacement?.tableBonus || ev.pointerType === 'touch' || ev.pointerType === 'pen')) {
 			cancelPendingDragMoveFrame();
 			processDragPointerMove(ev);
 		}
 		const bonusContext = activeBonusPlacement;
 		const isMobileLayout = window.innerWidth <= MOBILE_BREAKPOINT;
 		const isTouchDevice = ev.pointerType === 'touch' || ev.pointerType === 'pen';
-		if (isTouchDevice && document.body.matches('.table-tablet,.table-phone') && window.LocusTable.selectedPiece()) {
+		if (usesTablePlacement(ev)) {
 			suppressCardSelectUntil = Date.now() + 350;
 			const moved = dragHasMoved;
 			releaseDragKeepSelection();
 			if (moved) window.LocusTable.finishPreview(ev);
+			else if (bonusContext?.retryFromTray) runInlineCancelAction();
 			else if (bonusContext?.tableBonus) window.LocusTable.parkPiece(ev.clientX,ev.clientY);
 			else window.LocusTable.clearDraft();
 			return;
@@ -35849,6 +35871,14 @@ body { background: transparent; }
 	const bonusZoneEl = document.getElementById('bonus-zone');
 	if (bonusZoneEl) {
 	  bonusZoneEl.addEventListener('pointerdown', onBonusPointerDown);
+	  // An interrupted capture may never send pointerup. Never spend the bonus
+	  // or leave a moving copy behind when the system takes the gesture.
+	  bonusZoneEl.addEventListener('lostpointercapture', event => {
+		if (event.target.id === 'bonus-inventory' && dragPointerId === event.pointerId &&
+			activeBonusPlacement?.tableBonus && isPointerDragging) {
+			cancelActiveBonusPlacement({updateInventory:true,hidePreview:true});
+		}
+	  });
 	  bonusZoneEl.addEventListener('click', event => {
 		const badge = event.target.closest('.bonus-badge');
 		if (badge) event.preventDefault();
