@@ -26,7 +26,7 @@
 					// blocker on a zone gesture: iOS/Android need the original touchmove
 					// stream untouched for direction locking + momentum scrolling.
 					if (el.closest('.table-zone-frame > .zone')) return true;
-					if (el.closest('#green-zone, #blue-zone, #card-options, #preworld-pick-grid, #deck-modal-content, #blackhole-card-grid')) return true;
+					if (el.closest('#green-zone, #blue-zone, #card-options, #preworld-pick-grid, #deck-modal-content, #golden-unlock-content, #blackhole-card-grid')) return true;
 					let node = el;
 					while (node && node !== document.body) {
 						try {
@@ -12121,7 +12121,7 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 
 	</style>
 	<link rel="stylesheet" href="responsive.css?v=20260914-final1">
-	<link rel="stylesheet" href="world-table.css?v=20261229-4">
+	<link rel="stylesheet" href="world-table.css?v=20261229-6">
 	<link rel="stylesheet" href="world4-citadel.css?v=20261220-1">
 	<script src="world-table.js?v=20261229-5"></script>
 	<script src="world4-citadel.js?v=20261220-1"></script>
@@ -12660,20 +12660,33 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 		
 		<div id="golden-unlock-layer" class="modal-overlay" aria-hidden="true">
 			<div id="golden-unlock-modal" class="game-modal" role="dialog" aria-modal="true" aria-labelledby="golden-unlock-title" tabindex="-1">
-				<h2 id="golden-unlock-title">✨ Kies je eerste gouden kaart</h2>
-				<p id="golden-unlock-subtext" class="modal-subtext">Je hebt <strong>Gouden Kaarten</strong> ontgrendeld. Kies er 1 uit 3.</p>
-				<div id="golden-unlock-content" class="deck-modal-grid" role="list"></div>
+				<div class="reward-heading">
+					<div id="reward-progress"></div>
+					<h2 id="golden-unlock-title"></h2>
+					<p id="golden-unlock-subtext"></p>
+				</div>
+				<div id="golden-unlock-content"></div>
 			</div>
 		</div>
-		
+
 		<div id="deck-modal-layer" class="modal-overlay" aria-hidden="true">
 			<div id="deck-modal" class="game-modal" role="dialog" aria-modal="true" aria-labelledby="deck-modal-title">
-				<h2 id="deck-modal-title">Deckoverzicht</h2>
-				<p id="deck-modal-subtext" class="modal-subtext"></p>
-				<div id="deck-modal-content" class="deck-modal-grid" role="list"></div>
-				<div class="modal-actions">
-					<button id="deck-modal-close" type="button">Sluiten</button>
+				<div class="deck-heading">
+					<svg width="30" height="32" viewBox="0 0 30 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+						<rect x="3" y="6" width="16" height="22" rx="3" transform="rotate(-10 11 17)"/>
+						<rect x="10" y="4" width="17" height="23" rx="3" fill="#192d40" transform="rotate(8 18 15)"/>
+						<path d="m19 10 3 6-5 5-3-6z" fill="currentColor" stroke="none"/>
+					</svg>
+					<div>
+						<h2 id="deck-modal-title">Deckoverzicht</h2>
+						<p id="deck-modal-subtext"></p>
+					</div>
+					<button id="deck-modal-close" type="button" aria-label="Sluiten">
+						<svg width="22" height="22" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+					</button>
 				</div>
+				<p id="deck-effect" role="status"></p>
+				<div id="deck-modal-content" tabindex="0" role="region" aria-labelledby="deck-modal-title"></div>
 			</div>
 		</div>
 		<div id="blackhole-modal-layer" class="modal-overlay" aria-hidden="true">
@@ -12784,7 +12797,6 @@ let shopLevel2Used = false;
 			purchased: false,
 			shopChance: 0.35,
 			onPurchase: () => {
-				showObjectiveToast('🌈 Multikleur kaarten ontgrendeld! Kies meteen 1 multikleur kaart.');
 				openMulticolorRewardPicker();
 			}
 		},
@@ -12796,7 +12808,6 @@ let shopLevel2Used = false;
 			icon: '📦',
 			purchased: false,
 			onPurchase: () => {
-				showObjectiveToast('📦 Compact Deck gekocht! Kies je 3 kaarten.');
 				startMini34RewardSequence();
 			}
 		},
@@ -12808,7 +12819,6 @@ let shopLevel2Used = false;
 			icon: '✨',
 			purchased: false,
 			onPurchase: () => {
-				showObjectiveToast('✨ Gouden kaarten ontgrendeld! Kies meteen 1 gouden kaart.');
 				// Immediate reward: let the player pick 1 of 3 golden cards.
 				openGoldenUnlockModal();
 			}
@@ -12943,7 +12953,6 @@ let shopLevel2Used = false;
 			icon: '🧱',
 			purchased: false,
 			onPurchase: () => {
-				showObjectiveToast('🧱 XL blokken ontgrendeld!');
 				try { openXLRewardPicker('xl'); } catch (e) {}
 			}
 		},
@@ -12955,7 +12964,6 @@ let shopLevel2Used = false;
 			icon: '🧱',
 			purchased: false,
 			onPurchase: () => {
-				showObjectiveToast('🧱 XXL blokken ontgrendeld!');
 				try { openXLRewardPicker('xxl'); } catch (e) {}
 			}
 		},
@@ -14920,6 +14928,7 @@ let shopLevel2Used = false;
 
 	function grantAllColorObjectiveBonuses(objective) {
 		if (!isAllColorObjective(objective)) return;
+		showObjectiveToast('Voor dit doel krijg je 2 startbonussen per kleur.', true);
 		BONUS_ORDER.forEach(key => {
 			try { addBonusCharge(key, 2, { trackCollection: true }); } catch (e) {}
 		});
@@ -15281,7 +15290,7 @@ let shopLevel2Used = false;
 			return scoredColumns instanceof Set && scoredColumns.size >= targetColumns;
 		}
 
-		function showObjectiveToast(message) {
+		function showObjectiveToast(message, startBonus = false) {
 			if (!message) return;
 			let toast = document.querySelector('.objective-toast');
 			if (!toast) {
@@ -15289,6 +15298,8 @@ let shopLevel2Used = false;
 				toast.className = 'objective-toast';
 				document.body.appendChild(toast);
 			}
+			toast.classList.toggle('start-bonus', startBonus);
+			toast.setAttribute('role', 'status');
 			// Render diamond glyph with special styling when present
 			try {
 				const safe = String(message).replace(/♦/g, '<span class="diamond-glyph">♦</span>');
@@ -15300,7 +15311,7 @@ let shopLevel2Used = false;
 			if (objectiveToastTimeout) clearTimeout(objectiveToastTimeout);
 			objectiveToastTimeout = setTimeout(() => {
 				toast.classList.remove('show');
-			}, 2400);
+			}, startBonus ? 3800 : 2400);
 		}
 
 		function showObjectiveCompletionPopup(message) {
@@ -24581,8 +24592,6 @@ function getCollectedCoinCount(scores) {
 	const goldenUnlockContent = document.getElementById('golden-unlock-content');
 	const goldenUnlockSubtext = document.getElementById('golden-unlock-subtext');
 	const DECK_MODAL_DEFAULT_TITLE = deckModalTitle ? deckModalTitle.textContent : 'Deckoverzicht';
-	const GOLDEN_UNLOCK_DEFAULT_TITLE = goldenUnlockTitle ? goldenUnlockTitle.textContent : '✨ Kies je eerste gouden kaart';
-	const GOLDEN_UNLOCK_DEFAULT_SUBTEXT = goldenUnlockSubtext ? goldenUnlockSubtext.innerHTML : 'Je hebt <strong>Gouden Kaarten</strong> ontgrendeld. Kies er 1 uit 3.';
 	const blackHoleModalLayer = document.getElementById('blackhole-modal-layer');
 	const blackHoleModal = document.getElementById('blackhole-modal');
 	const blackHoleSubtext = document.getElementById('blackhole-modal-subtext');
@@ -24677,80 +24686,58 @@ function getCollectedCoinCount(scores) {
 		return tooltip;
 	}
 
-	function buildDeckModalCard(blueprint, index, options = {}) {
-	  if (!blueprint || !deckModalContent) return null;
-	  const interactive = !!options.interactive;
-	  const rows = Array.isArray(blueprint.matrix) ? blueprint.matrix.length : 0;
-	  const cols = rows > 0 && Array.isArray(blueprint.matrix[0]) ? blueprint.matrix[0].length : 0;
-		const card = document.createElement('div');
-		card.classList.add('card', 'card-option', 'deck-modal-card');
-		card.setAttribute('role', 'listitem');
-		card.dataset.shapeCols = String(cols);
-		card.dataset.shapeRows = String(rows);
+	// Static previews must not inherit the touch handlers of draggable hand cards.
+	function buildCollectionCard(blueprint, onSelect = null, reward = false) {
+		const { matrix, isBonusBoost, isBonusEcho, bonusEchoVariant = 'replay' } = blueprint;
+		const color = blueprint.color || { name: 'Kaart', code: '#aaa' };
+		const golden = blueprint.isGolden || color.isGolden;
+		const effects = [];
+		const marks = [];
+		if (golden) {
+			marks.push('★');
+			effects.push('Een gouden kaart mag je altijd plaatsen.');
+		}
+		if (isBonusEcho) {
+			marks.push(BONUS_ECHO_BADGE_TEXT[bonusEchoVariant] || 'L2');
+			effects.push(getBonusEchoUiCopy(bonusEchoVariant).desc);
+		}
+		if (isBonusBoost) {
+			marks.push('2×');
+			effects.push('Na het spelen tellen bonussen van deze kleur dit level dubbel.');
+		}
+		const card = document.createElement(onSelect || effects.length ? 'button' : 'div');
+		card.className = reward ? 'reward-card' : 'deck-modal-card';
+		const name = color.name || 'Kaart';
+		const blocks = countShapeBlocks(matrix);
+		const size = blocks + (blocks === 1 ? ' blokje' : ' blokjes');
+		const label = [name, blueprint.shapeName, size, ...effects].filter(Boolean).join(' · ');
+		card.setAttribute('aria-label', (onSelect ? 'Kies ' : '') + label);
+		card.title = label;
 		if (blueprint.blueprintId) card.dataset.blueprintId = blueprint.blueprintId;
-		if (blueprint.shapeName) card.dataset.shapeName = blueprint.shapeName;
-	  card.tabIndex = interactive ? 0 : -1;
-	  card.style.cursor = interactive ? 'pointer' : 'default';
-	  card.style.pointerEvents = 'auto';
-	const isGolden = !!(blueprint.isGolden || blueprint.color?.isGolden);
-	const isBonusEcho = !!blueprint.isBonusEcho;
-	const isBonusBoost = !!blueprint.isBonusBoost;
-	  const colorObj = cloneColor(blueprint.color || { name: '', code: '#cccccc' });
-	  const displayName = getColorDisplayName(colorObj);
-	  // Golden is a card modifier; do not paint the blocks gold.
-	  if (isGolden) colorObj.isGolden = false;
-	  card.dataset.golden = isGolden ? 'true' : 'false';
-	if (isBonusEcho) card.classList.add('card-bonus-echo');
-		const baseLabel = blueprint.shapeName || (displayName ? `${displayName} kaart` : 'Kaart');
-		card.dataset.cardLabel = baseLabel;
-		card.setAttribute('aria-label', baseLabel);
-	  if (isGolden) card.classList.add('card-golden');
-	if (isBonusBoost) card.classList.add('card-bonus-boost');
-	  const pattern = document.createElement('div');
-	  pattern.classList.add('card-pattern');
-	  card.appendChild(pattern);
-	  updateCardPattern(card, blueprint.matrix, colorObj);
-	  const label = document.createElement('div');
-	  label.classList.add('card-label');
-	  const labelText = document.createElement('span');
-	  if (isBonusEcho || isBonusBoost) {
-			labelText.textContent = '';
-			label.append(labelText);
-	  } else {
-			label.classList.add('card-label--empty');
-	  }
-	const meta = document.createElement('div');
-	meta.classList.add('card-meta');
-	if (isBonusEcho) {
-		const variant = blueprint.bonusEchoVariant || 'replay';
-		buildBonusEchoLabelMeta(label, meta, variant);
-	} else if (isBonusBoost) {
-		const colorKey = getBonusKeyFromColorName(colorObj?.name);
-		buildBonusBoostLabelMeta(label, meta, colorKey);
-	} else {
-		meta.classList.add('card-meta--empty');
-	}
-	// Always add meta trigger, meta and label so hover-to-show-meta works
-	// everywhere. CSS makes them position:absolute so they never push the pattern.
-	const metaTrigger = document.createElement('div');
-	metaTrigger.className = 'card-meta-trigger';
-	card.append(metaTrigger, meta, label);
-	attachCardMetaHover(card, [metaTrigger]);
-
-	if (isBonusEcho) {
-		const variant = blueprint.bonusEchoVariant || 'replay';
-		attachBonusEchoTooltip(card, variant);
-	}
-	if (interactive && typeof options.onSelect === 'function') {
-		card.addEventListener('click', () => options.onSelect(blueprint));
-		card.addEventListener('keypress', (e) => {
-			if (e.key === 'Enter' || e.key === ' ') {
-				e.preventDefault();
-				options.onSelect(blueprint);
-			}
-		});
-	}
-	  return card;
+		card.dataset.golden = String(!!golden);
+		card.style.setProperty('--tint', color.code === 'rainbow' ? '#b7acf9' : color.code);
+		const caption = (className, text) => {
+			const span = document.createElement('span');
+			span.className = className;
+			span.textContent = text;
+			card.appendChild(span);
+		};
+		if (color.code === 'rainbow') card.dataset.multi = 'true';
+		if (reward) caption('reward-color', name);
+		card.appendChild(buildPiecePreview(matrix, color.code));
+		if (reward) caption('reward-size', size);
+		if (marks.length && !reward) caption('effect-mark', marks.join(' '));
+		if (onSelect) caption('pick-action', 'Kies');
+		if (card.tagName === 'BUTTON') {
+			card.type = 'button';
+			card.addEventListener('click', () => {
+				if (onSelect) return onSelect(blueprint);
+				const effect = document.getElementById('deck-effect');
+				const copy = effects.join(' ');
+				effect.textContent = effect.textContent === copy ? '' : copy;
+			});
+		} else card.setAttribute('role', 'img');
+		return card;
 	}
 
 	let handScrollControlsInitialized = false;
@@ -24836,9 +24823,7 @@ function getCollectedCoinCount(scores) {
 	  // Respect scenario restrictions when present.
 	  const allowedColors = Array.isArray(window.scenarioAllowedColors) ? window.scenarioAllowedColors : null;
 	  if (deckModalSubtext) {
-		deckModalSubtext.textContent = total === 1
-		  ? 'Je hebt 1 kaart in je deck'
-		  : `Je hebt ${total} kaarten in je deck`;
+		deckModalSubtext.textContent = total + (total === 1 ? ' kaart' : ' kaarten');
 	  }
 	  if (total === 0) {
 		const empty = document.createElement('div');
@@ -24897,114 +24882,60 @@ function getCollectedCoinCount(scores) {
 		const handCounts = buildCountMap(currentHand, getCardKey);
 		const discardCounts = buildCountMap(discardPile, getCardKey);
 		const reservedCounts = buildCountMap(window.LocusWorld4?.getRuntime?.()?.lockedCardReserve, getCardKey);
-		const statusOrder = {
-			'available': 0,
-			'in-hand': 1,
-			'reserved': 2,
-			'used': 2,
-			'discarded': 3,
-			'inactive': 99
+		const titles = {
+			available: 'Trekstapel', 'in-hand': 'In je hand', reserved: 'Reserve',
+			used: 'Al getrokken', discarded: 'Gespeeld', inactive: 'Niet beschikbaar'
 		};
-		const orderedBlueprints = ownedDeckBlueprints
-			.map((blueprint, index) => {
-				const key = getBlueprintKey(blueprint);
-				let status = 'available';
-				// If scenario restrictions exist, mark blueprints whose base color is
-				// not allowed as 'inactive' so they are shown but marked unusable.
-				const bpColorName = (blueprint && blueprint.color && blueprint.color.name) || '';
-				const isBpAllowed = !allowedColors || allowedColors.includes(bpColorName) || bpColorName === 'multikleur';
-				if (!isBpAllowed) {
-					status = 'inactive';
-				}
-				let isInHand = false;
-				let isInDrawPile = false;
-				let isDiscarded = false;
-
-				// IMPORTANT: Use counts so duplicates don't all get flagged.
-				if ((handCounts.get(key) || 0) > 0) {
-					status = 'in-hand';
-					isInHand = true;
-					dec(handCounts, key);
-				} else if ((remainingCounts.get(key) || 0) > 0) {
-					status = 'available';
-					isInDrawPile = true;
-					dec(remainingCounts, key);
-				} else if ((discardCounts.get(key) || 0) > 0) {
-					status = 'discarded';
-					isDiscarded = true;
-					dec(discardCounts, key);
-				} else if ((reservedCounts.get(key) || 0) > 0) {
-					status = 'reserved';
-					dec(reservedCounts, key);
-				} else {
-					status = 'used';
-				}
-
-				const sortKey = statusOrder[status] ?? 99;
-				return { blueprint, index, status, isInDrawPile, isInHand, isDiscarded, sortKey };
-			})
-			.sort((a, b) => {
-				if (a.sortKey !== b.sortKey) return a.sortKey - b.sortKey;
-				return a.index - b.index;
-			});
-		orderedBlueprints.forEach(entry => {
-			const { blueprint, index, status } = entry;
-			const card = buildDeckModalCard(blueprint, index);
-			if (!card) return;
-			const baseLabel = card.dataset.cardLabel || blueprint.shapeName || 'Kaart';
-			let statusText = 'Nog in deck';
-			switch (status) {
-				case 'in-hand':
-					card.classList.add('deck-modal-card--depleted', 'deck-modal-card--in-hand');
-					statusText = 'Nu in je hand';
-					break;
-				case 'available':
-					statusText = 'Nog in deck';
-					break;
-				case 'inactive':
-					card.classList.add('deck-modal-card--inactive');
-					statusText = 'Niet bruikbaar voor dit niveau!';
-					// Add an explicit badge element so it displays reliably over the card preview.
-					try {
-						const badge = document.createElement('div');
-						badge.className = 'deck-modal-inactive-badge';
-						badge.textContent = '?';
-						// Avoid adding badge on multikleur cards (they have their own mark)
-						const label = (card.dataset.cardLabel || '').toLowerCase();
-						const isRainbow = (blueprint?.color?.name === 'multikleur') || label.includes('multikleur') || label.includes('rainbow') || label.includes('multi');
-						if (!isRainbow) card.appendChild(badge);
-					} catch (e) {}
-					break;
-				case 'used':
-					card.classList.add('deck-modal-card--depleted');
-					statusText = 'Al getrokken';
-					break;
-				case 'reserved':
-					card.classList.add('deck-modal-card--inactive');
-					statusText = 'Beschikbaar zodra deze kleur ontdekt is';
-					break;
-				case 'discarded':
-					card.classList.add('deck-modal-card--depleted');
-					statusText = 'Al gespeeld';
-					break;
+		const groups = new Map(Object.keys(titles).map(status => [status, []]));
+		// Consume one match per physical card so duplicates retain separate statuses.
+		const piles = [
+			['in-hand', handCounts], ['available', remainingCounts],
+			['discarded', discardCounts], ['reserved', reservedCounts]
+		];
+		for (const blueprint of ownedDeckBlueprints) {
+			const key = getBlueprintKey(blueprint);
+			const color = blueprint.color?.name;
+			const allowed = !allowedColors || allowedColors.includes(color) || color === 'multikleur';
+			let status = allowed ? 'used' : 'inactive';
+			for (const [pile, counts] of piles) {
+				if (!counts.get(key)) continue;
+				status = pile;
+				dec(counts, key);
+				break;
 			}
-			card.dataset.cardStatus = status;
-			card.setAttribute('aria-label', `${baseLabel} – ${statusText}`);
-			card.title = `${baseLabel} • ${statusText}`;
-			deckModalContent.appendChild(card);
-		});
-	  applyCardSizing();
-	  deckModalContent.scrollTop = 0;
+			groups.get(status).push(blueprint);
+		}
+		for (const [status, entries] of groups) {
+			if (!entries.length) continue;
+			const heading = document.createElement('h3');
+			heading.textContent = titles[status];
+			const count = document.createElement('span');
+			count.textContent = entries.length;
+			heading.appendChild(count);
+			deckModalContent.appendChild(heading);
+			for (const blueprint of entries) {
+				const card = buildCollectionCard(blueprint);
+				card.dataset.cardStatus = status;
+				deckModalContent.appendChild(card);
+			}
+		}
+	}
+
+	function showDeckDialog() {
+		document.getElementById('deck-effect').textContent = '';
+		deckModalLayer.dataset.mode = deckModalMode;
+		deckModalLayer.classList.add('show');
+		deckModalLayer.setAttribute('aria-hidden', 'false');
+		deckModalContent.scrollTop = 0;
+		deckModalClose.focus({preventScroll: true});
 	}
 
 	function openDeckModal() {
-	  if (!deckModalLayer) return;
-	  deckModalMode = 'default';
-	  if (deckModalTitle) deckModalTitle.textContent = DECK_MODAL_DEFAULT_TITLE;
-	  if (deckModalSubtext) deckModalSubtext.textContent = '';
-	  populateDeckModalContent();
-	  deckModalLayer.classList.add('show');
-	  deckModalLayer.setAttribute('aria-hidden', 'false');
+		if (!deckModalLayer) return;
+		deckModalMode = 'default';
+		deckModalTitle.textContent = DECK_MODAL_DEFAULT_TITLE;
+		populateDeckModalContent();
+		showDeckDialog();
 	}
 
 	function closeDeckModal() {
@@ -25032,30 +24963,18 @@ function getCollectedCoinCount(scores) {
 		deckModalMode = 'level2-upgrade';
 		pendingLevel2UpgradeHandler = onSelect;
 		deckModalContent.innerHTML = '';
-		deckModalContent.classList.add('deck-modal-grid');
 		const resolvedVariant = variantKey || shopLevel2Variant || pickBonusEchoVariant();
-		const variantMeta = getBonusEchoUiCopy(resolvedVariant);
-		const variantLabel = (variantMeta?.sub || resolvedVariant).toUpperCase();
-		const variantDesc = variantMeta?.desc || 'Level 2 upgrade.';
-		if (deckModalTitle) deckModalTitle.textContent = `Level 2 upgrade • ${variantLabel}`;
-		if (deckModalSubtext) deckModalSubtext.textContent = `Type: ${variantLabel} — ${variantDesc} Kies een kaart zonder Level 2 upgrade.`;
-		if (!Array.isArray(candidates) || candidates.length === 0) {
+		deckModalTitle.textContent = 'Kaart upgraden';
+		deckModalSubtext.textContent = getBonusEchoUiCopy(resolvedVariant).desc;
+		if (!candidates?.length) {
 			const empty = document.createElement('p');
 			empty.className = 'deck-modal-empty';
 			empty.textContent = 'Alle kaarten hebben al een Level 2 upgrade.';
 			deckModalContent.appendChild(empty);
-			deckModalLayer.classList.add('show');
-			deckModalLayer.setAttribute('aria-hidden', 'false');
-			return;
+		} else {
+			candidates.forEach(bp => deckModalContent.appendChild(buildCollectionCard(bp, handleLevel2UpgradePick)));
 		}
-		candidates.forEach((bp, idx) => {
-			const card = buildDeckModalCard(bp, idx, { interactive: true, onSelect: handleLevel2UpgradePick });
-			if (card) deckModalContent.appendChild(card);
-		});
-		applyCardSizing();
-		deckModalContent.scrollTop = 0;
-		deckModalLayer.classList.add('show');
-		deckModalLayer.setAttribute('aria-hidden', 'false');
+		showDeckDialog();
 	}
 
 	function buildGoldenUnlockChoices(count = 3) {
@@ -25069,15 +24988,6 @@ function getCollectedCoinCount(scores) {
 			const blueprint = createCardBlueprint(entry, color, { isGolden: true });
 			return { blueprint, card: instantiateBlueprint(blueprint) };
 		});
-	}
-
-	function setGoldenUnlockModalCopy(titleText, subtextHtml) {
-		if (goldenUnlockTitle && typeof titleText === 'string') goldenUnlockTitle.textContent = titleText;
-		if (goldenUnlockSubtext && typeof subtextHtml === 'string') goldenUnlockSubtext.innerHTML = subtextHtml;
-	}
-
-	function restoreGoldenUnlockModalCopy() {
-		setGoldenUnlockModalCopy(GOLDEN_UNLOCK_DEFAULT_TITLE, GOLDEN_UNLOCK_DEFAULT_SUBTEXT);
 	}
 
 	function buildRewardChoices({ count = 3, filterFn = null, color = null, colorsPalette = null, blueprintOptions = null } = {}) {
@@ -25101,40 +25011,33 @@ function getCollectedCoinCount(scores) {
 		});
 	}
 
-	function populateRewardPickerModal(choices, onPick) {
-		if (!goldenUnlockContent) return;
-		goldenUnlockContent.innerHTML = '';
-		goldenUnlockContent.classList.remove('selection-disabled');
-		(choices || []).forEach(({ blueprint, card }) => {
-			const el = createCardElement(card, true, {
-				onSelect: (pickedCard) => {
-					if (goldenUnlockContent.classList.contains('selection-disabled')) return;
-					goldenUnlockContent.classList.add('selection-disabled');
-					try {
-						if (typeof onPick === 'function') onPick({ blueprint, card: pickedCard });
-					} catch (err) {
-						console.error('Reward selection failed:', err);
-						goldenUnlockContent.classList.remove('selection-disabled');
-						showObjectiveToast('⚠️ Kon selectie niet verwerken. Probeer opnieuw.');
-					}
-				}
-			});
-			el.setAttribute('role', 'listitem');
-			el.tabIndex = 0;
-			goldenUnlockContent.appendChild(el);
-		});
-		applyCardSizing();
-		goldenUnlockContent.scrollTop = 0;
-	}
-
-	function showRewardPickerModal({ titleText, subtextHtml, choices, onPick }) {
+	function showRewardPickerModal({ titleText, description, choices, onPick, step, steps }) {
 		if (!goldenUnlockLayer) return;
-		setGoldenUnlockModalCopy(titleText, subtextHtml);
-		populateRewardPickerModal(choices, onPick);
+		goldenUnlockTitle.textContent = titleText;
+		goldenUnlockSubtext.textContent = description;
+		const progress = document.getElementById('reward-progress');
+		progress.textContent = step ? 'Kaart ' + step + ' van ' + steps : 'Nieuwe kaart';
+		goldenUnlockContent.replaceChildren();
+		goldenUnlockContent.classList.remove('selection-disabled');
+		for (const choice of choices) {
+			const pick = buildCollectionCard(choice.blueprint, () => {
+				if (goldenUnlockContent.classList.contains('selection-disabled')) return;
+				goldenUnlockContent.classList.add('selection-disabled');
+				try {
+					onPick(choice);
+				} catch (err) {
+					console.error('Reward selection failed:', err);
+					goldenUnlockContent.classList.remove('selection-disabled');
+					showObjectiveToast('Kon selectie niet verwerken. Probeer opnieuw.');
+				}
+			}, true);
+			goldenUnlockContent.appendChild(pick);
+		}
 		if (shopModalLayer?.classList.contains('campaign-shop')) shopModalLayer.inert = true;
 		goldenUnlockLayer.classList.add('show');
 		goldenUnlockLayer.setAttribute('aria-hidden', 'false');
-		if (goldenUnlockModal) goldenUnlockModal.focus();
+		goldenUnlockContent.scrollTop = 0;
+		goldenUnlockModal.focus({preventScroll: true});
 	}
 
 	function grantPickedBlueprintReward({ blueprint, card }) {
@@ -25155,13 +25058,13 @@ function getCollectedCoinCount(scores) {
 			color: rainbowColor
 		});
 		showRewardPickerModal({
-			titleText: '🌈 Kies je multikleur kaart',
-			subtextHtml: 'Je hebt <strong>Multikleur Kaarten</strong> ontgrendeld. Kies er 1 uit 3.',
+			titleText: 'Multikleur',
+			description: 'Kies één vorm voor je deck.',
 			choices,
 			onPick: ({ blueprint, card }) => {
 				grantPickedBlueprintReward({ blueprint, card });
 				closeGoldenUnlockModal();
-				restoreGoldenUnlockModalCopy();
+
 			}
 		});
 	}
@@ -25194,13 +25097,13 @@ function getCollectedCoinCount(scores) {
 		const shapes = isXXL ? EXTRA_LARGE_7_SHAPES : XL_6_SHAPES;
 		const choices = buildFixedShapeRewardChoices(shapes, 3);
 		showRewardPickerModal({
-			titleText: `🧱 Kies je ${label} kaart`,
-			subtextHtml: `Je hebt <strong>${label} blokken</strong> ontgrendeld. Kies 1 uit 3.`,
+			titleText: label + '-blokken',
+			description: 'Kies één grote vorm voor je deck.',
 			choices,
 			onPick: ({ blueprint, card }) => {
 				grantPickedBlueprintReward({ blueprint, card });
 				closeGoldenUnlockModal();
-				restoreGoldenUnlockModalCopy();
+
 			}
 		});
 	}
@@ -25209,10 +25112,6 @@ function getCollectedCoinCount(scores) {
 		const steps = 3;
 		let step = 1;
 		const colorPalette = NON_WILDCARD_COLORS.length ? NON_WILDCARD_COLORS : colors;
-		const pickColor = () => {
-			const base = colorPalette[Math.floor(Math.random() * colorPalette.length)] || { name: 'grijs', code: '#a0a0a0' };
-			return cloneColor(base);
-		};
 		const filterMini34 = (e) => {
 			if (!e || !e.matrix) return false;
 			const blocks = (typeof countShapeBlocks === 'function') ? countShapeBlocks(e.matrix) : null;
@@ -25226,15 +25125,15 @@ function getCollectedCoinCount(scores) {
 				colorsPalette: colorPalette
 			});
 			showRewardPickerModal({
-				titleText: `🧩 Kies je mini-kaart (${step}/${steps})`,
-				subtextHtml: 'Je koopt een <strong>mini pakket</strong> (max. 3 blokjes). Kies 3 kaarten (telkens 1 uit 3).',
+				titleText: 'Compact Deck', step, steps,
+				description: 'Kies één minikaart voor je deck.',
 				choices,
 				onPick: ({ blueprint, card }) => {
 					grantPickedBlueprintReward({ blueprint, card });
 					step += 1;
 					if (step > steps) {
 						closeGoldenUnlockModal();
-						restoreGoldenUnlockModalCopy();
+
 						return;
 					}
 					setTimeout(showStep, 60);
@@ -25266,15 +25165,15 @@ function getCollectedCoinCount(scores) {
 				colorsPalette: colorPalette
 			});
 			showRewardPickerModal({
-				titleText: `🧩 Startpakket kaart (${step}/${steps})`,
-				subtextHtml: 'Kies 1 uit 3 compacte kaarten (max. 3 blokjes). Je krijgt drie keuzes aan het begin van een wereld.',
+				titleText: 'Startpakket', step, steps,
+				description: 'Kies één minikaart voor je startdeck.',
 				choices,
 				onPick: ({ blueprint }) => {
 					grantToDeck(blueprint);
 					step += 1;
 					if (step > steps) {
 						closeGoldenUnlockModal();
-						restoreGoldenUnlockModalCopy();
+
 						if (typeof onComplete === 'function') onComplete();
 						return;
 					}
@@ -25285,48 +25184,17 @@ function getCollectedCoinCount(scores) {
 		showStep();
 	}
 
-	function populateGoldenUnlockModal() {
-		if (!goldenUnlockContent) return;
-		goldenUnlockContent.innerHTML = '';
-		goldenUnlockContent.classList.remove('selection-disabled');
-		const choices = buildGoldenUnlockChoices(3);
-		choices.forEach(({ blueprint, card }) => {
-			const el = createCardElement(card, true, {
-				onSelect: (pickedCard) => {
-					// Safety: prevent double selection (double-click / mobile tap quirks).
-					if (goldenUnlockContent.classList.contains('selection-disabled')) return;
-					goldenUnlockContent.classList.add('selection-disabled');
-					// Permanent reward: add the picked golden card to your owned deck (and keep it in future saves).
-					try {
-						grantPickedBlueprintReward({blueprint, card:pickedCard});
-						closeGoldenUnlockModal();
-					} catch (err) {
-						console.error('Golden card selection failed:', err);
-						goldenUnlockContent.classList.remove('selection-disabled');
-						showObjectiveToast('⚠️ Kon gouden kaart niet opslaan. Probeer opnieuw.');
-					}
-				}
-			});
-			el.setAttribute('role', 'listitem');
-			el.tabIndex = 0;
-			goldenUnlockContent.appendChild(el);
-		});
-		applyCardSizing();
-		goldenUnlockContent.scrollTop = 0;
-	}
-
 	function openGoldenUnlockModal() {
-		if (!goldenUnlockLayer) return;
-		// Only meaningful if the upgrade is unlocked.
 		if (!hasUpgrade('goldenCards')) return;
-		restoreGoldenUnlockModalCopy();
-		populateGoldenUnlockModal();
-		if (shopModalLayer?.classList.contains('campaign-shop')) shopModalLayer.inert = true;
-		goldenUnlockLayer.classList.add('show');
-		goldenUnlockLayer.setAttribute('aria-hidden', 'false');
-		if (goldenUnlockModal) {
-			goldenUnlockModal.focus();
-		}
+		showRewardPickerModal({
+			titleText: 'Gouden kaart',
+			description: 'Kies één kaart die je altijd mag plaatsen.',
+			choices: buildGoldenUnlockChoices(3),
+			onPick: choice => {
+				grantPickedBlueprintReward(choice);
+				closeGoldenUnlockModal();
+			}
+		});
 	}
 
 	function closeGoldenUnlockModal() {
@@ -27865,6 +27733,7 @@ function buildPiecePreview(matrix, code) {
 	matrix.forEach((row, y) => row.forEach((value, x) => {
 		if (!value) return;
 		const block = document.createElement('i');
+		if (isOptionalShapeCell(value)) block.className = 'optional-block';
 		if (code === 'rainbow') block.style.setProperty('--piece', NON_WILDCARD_COLORS[index++ % NON_WILDCARD_COLORS.length].code);
 		block.style.gridArea = (y + 1) + ' / ' + (x + 1);
 		card.appendChild(block);

@@ -8,7 +8,15 @@ in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
 
 [Draaien en spiegelen op de telefoon](docs/telefoon-draaien.png) · [Draaien en spiegelen op de tablet](docs/tablet-draaien.png) · [Bonus op tablet](docs/tablet-bonus.png) · [Bonus op telefoon](docs/telefoon-bonus.png)
 
+[Deckoverzicht op telefoon](docs/deck-telefoon.png) · [Deckoverzicht op tablet](docs/deck-tablet.png) · [Kaartkeuze na aankoop](docs/kaartkeuze.png)
+
 ## Indeling en bediening
+
+- Tik op de stapel naast je hand om het deck te bekijken. Veeg over de kaarten
+  om verder te bladeren. Tik op een speciale kaart voor uitleg over het effect.
+- Bij een doel voor alle kleuren, zoals 10 punten per kleur in level 1.7,
+  krijg je bij de start twee bonussen per kleur. Bij een herstart begin je
+  weer met diezelfde voorraad.
 
 - Desktop: compacte score links, speelwereld centraal en hand rechts.
 - Op een tablet staan je totaalscore en munten bovenaan. De kaarten, knoppen
