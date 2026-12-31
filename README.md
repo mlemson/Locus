@@ -37,7 +37,7 @@ in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
   draait het blokje en het rode kruisje annuleert de selectie. Laat je het
   naast een vakje los, pak dan het losse blokje op of sleep dezelfde bonus
   opnieuw uit de balk. Pas bij plaatsing verbruik je de bonus.
-  Bij het doel van 10 punten per kleur in level 1.7 begin je met één bonus
+  Bij het doel van 10 punten per kleur in [level 1.7](docs/startbonus-1-7.png) begin je met één bonus
   per kleur, ook na een herstart. Bij andere puntendoelen voor alle vijf de
   kleuren begin je met twee bonussen per kleur.
 - Je kunt ook eerst de kaart aantikken. Gebruik de ronde pijl om te draaien en
