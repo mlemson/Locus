@@ -138,17 +138,37 @@
     return (phone || tablet) && draft && draft.source === selectedPiece() &&
       draft.anchor.isConnected && draft.anchor.getClientRects().length && selectedShape && selectedColor;
   }
+  function shapeCenter() {
+    const bounds = getSolidShapeBounds(selectedShape);
+    return {x:Math.floor((bounds.minX + bounds.maxX)/2), y:Math.floor((bounds.minY + bounds.maxY)/2)};
+  }
+  function placementAnchor(hit,x,y) {
+    const cell = hit?.closest('.table-zone-frame .cell');
+    if (cell) return cell.matches('.void-cell,[data-disabled=true]') ? null : cell;
+    // A hollow shape can straddle a hole in a root grid. Its invisible
+    // middle is a coordinate only. getCell still rejects holes under blocks.
+    const grid = hit?.closest('#red-zone [data-subgrid], #green-grid');
+    if (!grid || !selectedShape) return null;
+    const center = shapeCenter();
+    if (selectedShape[center.y]?.[center.x]) return null;
+    const origin = grid.querySelector('.root-cell[data-x="0"][data-y="0"]')?.getBoundingClientRect();
+    if (!origin?.width || !origin.height) return null;
+    const col = Math.floor((x-origin.left)/origin.width);
+    const row = Math.floor((y-origin.top)/origin.height);
+    return grid.querySelector(`.root-cell.void-cell[data-x="${col}"][data-y="${row}"]`);
+  }
   function previewAt(anchor) {
     const source = selectedPiece();
     if (!anchor || !source || !selectedShape || !selectedColor) return clearDraft();
     if (draft?.anchor === anchor && draft.shape === selectedShape && draft.source === source) return;
     clearDraft();
     const zone = anchor.closest('.zone');
-    const bounds = getSolidShapeBounds(selectedShape);
-    const x = Number(anchor.dataset.x) - Math.floor((bounds.minX + bounds.maxX)/2);
-    const y = Number(anchor.dataset.y) - Math.floor((bounds.minY + bounds.maxY)/2);
+    const center = shapeCenter();
+    const x = Number(anchor.dataset.x) - center.x;
+    const y = Number(anchor.dataset.y) - center.y;
     const matches = selectedColor.name === 'multikleur' || selectedColor.name === zone.dataset.color;
     const valid = matches && canPlace(zone,x,y,selectedShape);
+    if (!valid && anchor.classList.contains('void-cell')) return;
     if (selectedColor.name !== 'multikleur') zone.style.setProperty('--piece-tint',selectedColor.code);
     const cells = [];
     selectedShape.forEach((row,j) => row.forEach((value,i) => {
@@ -182,10 +202,10 @@
   function dragPreview(x,y,lift) {
     // Bridge the 2px grid gutters. Fall back to the fingertip along the top edge.
     for (const [dx,dy] of [[0,-lift],[-2,-lift-2],[2,2-lift],[0,0]]) {
-      const cell = document.elementFromPoint(x+dx,y+dy)?.closest('.table-zone-frame .cell');
-      if (cell && !cell.matches('.void-cell,[data-disabled=true]')) {
-        previewAt(cell);
-        return true;
+      const anchor = placementAnchor(document.elementFromPoint(x+dx,y+dy),x+dx,y+dy);
+      if (anchor) {
+        previewAt(anchor);
+        return !!draft;
       }
     }
     clearDraft();
@@ -458,8 +478,8 @@
       } else if (gesture.native) {
         // One tap, one placement: the compatibility click is suppressed below.
         suppressedUntil = performance.now() + 400;
-        const cell = e.target.closest('.cell:not(.void-cell):not([data-disabled=true])');
-        if ((tablet && selectedPiece()) || activeBonusPlacement?.tableBonus) {
+        const cell = placementAnchor(e.target,e.clientX,e.clientY);
+        if ((selectedPiece() && (tablet || cell?.classList.contains('void-cell'))) || activeBonusPlacement?.tableBonus) {
           const parked = loose;
           previewAt(cell);
           finishPreview();

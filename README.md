@@ -14,10 +14,6 @@ in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
 
 - Tik op de stapel naast je hand om het deck te bekijken. Veeg over de kaarten
   om verder te bladeren. Tik op een speciale kaart voor uitleg over het effect.
-- Bij een doel voor alle kleuren, zoals 10 punten per kleur in level 1.7,
-  krijg je bij de start twee bonussen per kleur. Bij een herstart begin je
-  weer met diezelfde voorraad.
-
 - Desktop: compacte score links, speelwereld centraal en hand rechts.
 - Op een tablet staan je totaalscore en munten bovenaan. De kaarten, knoppen
   en bonussen staan rechts van het bord in liggende stand en in een balk
@@ -32,7 +28,8 @@ in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
 - Plaats een kaart door deze naar een geldige plek te slepen
   en los te laten. De witte rand toont waar de vorm terechtkomt. Een rode
   stippellijn betekent dat de vorm daar niet past. De zet telt meteen bij
-  loslaten op een geldige plek.
+  loslaten op een geldige plek. Bij een hoekvorm mag het lege midden
+  boven een gat in het raster vallen. [Bekijk de rode hoek in level 1.8](docs/rode-hoek.png)
 - Laat je een handkaart naast het raster of op een ongeldige plek los, dan blijft het
   blokje liggen met knoppen voor **draaien**, **spiegelen** en **annuleren**.
   Pak het blokje opnieuw op om het te verslepen.
@@ -40,8 +37,9 @@ in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
   draait het blokje en het rode kruisje annuleert de selectie. Laat je het
   naast een vakje los, pak dan het losse blokje op of sleep dezelfde bonus
   opnieuw uit de balk. Pas bij plaatsing verbruik je de bonus.
-  Bij een puntendoel voor alle vijf de
-  kleuren begin je met twee bonusblokjes per kleur.
+  Bij het doel van 10 punten per kleur in level 1.7 begin je met één bonus
+  per kleur, ook na een herstart. Bij andere puntendoelen voor alle vijf de
+  kleuren begin je met twee bonussen per kleur.
 - Je kunt ook eerst de kaart aantikken. Gebruik de ronde pijl om te draaien en
   de twee driehoekjes om te spiegelen. Tik daarna op het bord om de kaart
   direct te plaatsen. Het kruisje annuleert de selectie. Na een zet kun je

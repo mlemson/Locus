@@ -194,6 +194,58 @@ async function testLoosePiece(width,height) {
   console.log('PASS compact zones, rotate, mirror, pick up, release, undo, cancel',width);
   await page.close();
 }
+async function testRedCorner(width,height) {
+  const {page,errors}=await open(width,height,true);
+  await page.evaluate(()=>{
+    startLevel(8,{openingSeed:123,openingObjective:'level-8-total-85'});
+    // Same 4x4 outline as the reported board. The top and left arms fit
+    // but their bounding box is centred on the missing square at (1,1).
+    withWorld4Seed(400,()=>generateRoots('red-grid1',4,4,10,0.3,0.04,2,2,2,true,0,0,0,
+      {targetCells:8,targetPoints:16,showPointsLabel:true}));
+    bumpGridVersion();
+    const card=document.querySelector('#card-options .card-option');
+    const color={name:'rood',code:'#b15962'}, shape=[[1,1,1],[1,0,0],[1,0,0]];
+    card.cardColor=color; card.cardData.color=color;
+    card.cardShape=shape; card.cardData.matrix=shape;
+    card.classList.remove('selection-disabled');
+    updateCardPattern(card,shape,color);
+  });
+  await page.locator('.table-tab[aria-controls=red-zone]').tap();
+  const drag=await touchDrag(page);
+  const card=page.locator('#card-options .card-option').first();
+  const loose=page.locator('#table-loose-piece');
+  const lift=await page.evaluate(()=>TOUCH_FINGER_LIFT_PX);
+  const hole=page.locator('#red-grid1 .void-cell[data-x="1"][data-y="1"]');
+  const coords=selector=>page.locator('#red-zone '+selector).evaluateAll(cells=>
+    cells.map(c=>[c.parentElement.id,c.dataset.x,c.dataset.y].join(':')).sort());
+  const expected=['0:0','0:1','0:2','1:0','2:0'].map(xy=>'red-grid1:'+xy);
+  // One row too low would put a solid block over a hole. Retry the parked card.
+  await drag(card,page.locator('#red-grid1 [data-x="1"][data-y="2"]'),lift);
+  assert.deepEqual(await coords('.cell.active'),[]);
+  await loose.waitFor();
+  await drag(loose.locator(':scope > div').first(),hole,lift,async()=>{
+    assert.deepEqual(await coords('[data-placement=valid]'),expected);
+    if (process.env.SCREENSHOT_DIR) {
+      fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});
+      await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'red-corner-'+width+'.png')});
+    }
+  });
+  assert.deepEqual(await coords('.cell.active'),expected);
+  assert.equal(await loose.count(),0);
+  await page.locator('#undo-inline-btn').tap();
+  assert.deepEqual(await coords('.cell.active'),[]);
+  await drag(card,hole,lift);
+  assert.deepEqual(await coords('.cell.active'),expected,'direct drag from hand');
+  await page.locator('#undo-inline-btn').tap();
+  await page.waitForTimeout(380); // compatibility click suppression after a drag
+  await card.tap();
+  const box=await hole.boundingBox();
+  await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
+  assert.deepEqual(await coords('.cell.active'),expected,'tap through the hollow centre');
+  assert.deepEqual(errors,[]);
+  console.log('PASS level 1.8 hollow red corner, retry, undo and direct placement',width);
+  await page.close();
+}
 async function testRedBonusRetry(width,height) {
   const {page,errors}=await open(width,height,true);
   await page.evaluate(()=>{
@@ -227,23 +279,25 @@ async function testRedBonusRetry(width,height) {
   // Mouse-compatible input on a touch screen used to leave a legacy preview behind.
   await mouseStart();
   await page.mouse.up();
-  assert.deepEqual(await state(),[2,0,1,1,0,false]);
+  assert.deepEqual(await state(),[1,0,1,1,0,false]);
   await drag(loose,gap,lift);
-  assert.deepEqual(await state(),[2,0,1,1,0,false]);
+  assert.deepEqual(await state(),[1,0,1,1,0,false]);
   await drag(loose,cell,lift);
-  assert.deepEqual(await state(),[1,1,0,0,0,false]);
+  assert.deepEqual(await state(),[0,1,0,0,0,false]);
   await page.locator('#undo-inline-btn').tap();
-  assert.deepEqual(await state(),[2,0,0,0,0,false]);
+  assert.deepEqual(await state(),[1,0,0,0,0,false]);
   // Losing capture before release must not leave the board locked.
   await mouseStart();
   await page.evaluate(()=>document.getElementById('bonus-inventory').releasePointerCapture(dragPointerId));
   await page.mouse.move(first.x+4,first.y+4);
   await page.mouse.up();
-  assert.deepEqual(await state(),[2,0,0,0,0,false]);
+  assert.deepEqual(await state(),[1,0,0,0,0,false]);
   await drag(badge,gap,lift);
-  assert.deepEqual(await state(),[2,0,1,1,0,false]);
+  assert.deepEqual(await state(),[1,0,1,1,0,false]);
   await drag(badge,cell,lift);
-  assert.deepEqual(await state(),[1,1,0,0,0,false]);
+  assert.deepEqual(await state(),[0,1,0,0,0,false]);
+  // A second bonus earned during play can be retried on an occupied cell.
+  await page.evaluate(()=>addBonusCharge('red',1));
   await drag(badge,cell,lift);
   assert.deepEqual(await state(),[1,1,1,1,0,false],'occupied cell keeps exactly one bonus ready');
   await page.locator('#table-piece-tools .piece-cancel').tap();
@@ -513,6 +567,8 @@ async function testTabletPlacement(width,height) {
     await page.close();
   }
   for (const [w,h] of [[1024,768],[768,1024],[960,540],[600,960]]) await testTabletViews(w,h);
+  await testRedCorner(390,765);
+  await testRedCorner(768,1024);
   await testRedBonusRetry(390,680);
   await testRedBonusRetry(768,1024);
   await testBonusTools(390,680);

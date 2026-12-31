@@ -12123,7 +12123,7 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 	<link rel="stylesheet" href="responsive.css?v=20260914-final1">
 	<link rel="stylesheet" href="world-table.css?v=20261229-6">
 	<link rel="stylesheet" href="world4-citadel.css?v=20261220-1">
-	<script src="world-table.js?v=20261229-5"></script>
+	<script src="world-table.js?v=20261231-1"></script>
 	<script src="world4-citadel.js?v=20261220-1"></script>
 	<script src="world4-polish.js?v=20261220-1"></script>
 	<script>
@@ -12588,7 +12588,7 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 						<section class="rules-section" data-rule-icon="✦">
 							<h3>Bonussen</h3>
 							<ul>
-								<li>Moet je in elke kleur punten halen? Dan begin je met twee bonusblokken per kleur, ook als je het level opnieuw start.</li>
+								<li>Bij het doel van 10 punten per kleur in level 1.7 begin je met één bonus per kleur. Bij andere doelen voor alle kleuren krijg je er twee per kleur.</li>
 								<li>Verdien extra bonusblokken via symbolen op het bord.</li>
 								<li>Klik een beschikbare bonus aan om een extra blok te plaatsen.</li>
 								<li>Bonuspunten kunnen extra munten opleveren.</li>
@@ -14928,9 +14928,11 @@ let shopLevel2Used = false;
 
 	function grantAllColorObjectiveBonuses(objective) {
 		if (!isAllColorObjective(objective)) return;
-		showObjectiveToast('Voor dit doel krijg je 2 startbonussen per kleur.', true);
+		const amount = objective.id === 'level-7-all-colors-10' ? 1 : 2;
+		const label = amount === 1 ? '1 startbonus' : '2 startbonussen';
+		showObjectiveToast('Voor dit doel krijg je ' + label + ' per kleur.', true);
 		BONUS_ORDER.forEach(key => {
-			try { addBonusCharge(key, 2, { trackCollection: true }); } catch (e) {}
+			try { addBonusCharge(key, amount, { trackCollection: true }); } catch (e) {}
 		});
 	}
 	let objectiveToastTimeout = null;
