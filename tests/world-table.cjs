@@ -141,6 +141,111 @@ async function touchDrag(page) {
   }
   return drag;
 }
+async function testTurnPad(width,height) {
+  const {page,errors}=await open(width,height,true);
+  await page.evaluate(()=>startLevel(1,{openingSeed:123}));
+  await page.locator('.table-tab[aria-controls=purple-zone]').tap();
+  await preparePurpleCard(page);
+  const cdp=await page.context().newCDPSession(page);
+  const target=page.locator('#table-turn-pad');
+  const card=page.locator('#card-options .card-option').first();
+  const cell=page.locator('#purple-grid [data-x="3"][data-y="4"]');
+  const lift=await page.evaluate(()=>TOUCH_FINGER_LIFT_PX);
+  const center=async(locator,dy=0)=>{
+    const r=await locator.boundingBox();
+    return {x:r.x+r.width/2,y:r.y+r.height/2+dy};
+  };
+  const send=async(type,point)=>{
+    await cdp.send('Input.dispatchTouchEvent',{type,touchPoints:point?[point]:[]});
+    await page.waitForTimeout(70);
+  };
+  const shot=async label=>{
+    if(!process.env.SCREENSHOT_DIR)return;
+    fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});
+    await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'turn-'+width+'-'+label+'.png')});
+  };
+  const shape=()=>page.evaluate(()=>selectedShape);
+  const active=()=>page.locator('#board .cell.active').count();
+  const before=await active();
+  const dest=await center(cell,lift);
+  const original=await center(card);
+  await send('touchStart',original);
+  await send('touchMove',{x:original.x,y:original.y-30});
+  await send('touchMove',dest);
+  await shot('ready');
+  assert.ok(await target.isVisible(),'turn pad appears while dragging');
+  assert.deepEqual(await shape(),[[1,0],[1,1]]);
+  const pad=await center(target);
+  const padBounds=await target.boundingBox();
+  assert.ok(padBounds.y+padBounds.height<=height && padBounds.height>=40);
+  const padBottom=padBounds.y+padBounds.height;
+  await send('touchMove',pad);
+  await shot('turned');
+  assert.deepEqual(await shape(),[[1,1],[1,0]],'one clockwise turn');
+  assert.deepEqual(await page.evaluate(()=>draggedShape),await shape());
+  assert.equal(await page.locator('[data-placement]').count(),0);
+  await send('touchMove',{x:pad.x+5,y:pad.y+2});
+  await send('touchMove',{x:pad.x,y:padBounds.y-3});
+  await send('touchMove',{x:pad.x-8,y:pad.y-1});
+  assert.deepEqual(await shape(),[[1,1],[1,0]],'staying inside does not repeat');
+  await send('touchMove',dest);
+  await send('touchMove',pad);
+  assert.deepEqual(await shape(),[[1,1],[0,1]],'second pass rotates again');
+  assert.equal(await active(),before);
+  await send('touchMove',dest);
+  assert.equal(await page.locator('[data-placement=valid]').count(),3);
+  await send('touchEnd');
+  assert.equal(await active(),before+3);
+  assert.ok(await page.locator('#purple-grid [data-x="4"][data-y="5"].active').count());
+  assert.equal(await target.isVisible(),false);
+  await page.locator('#undo-inline-btn').tap();
+  assert.equal(await active(),before);
+  // Dropping on the turn pad parks the rotated card, without spending it.
+  await preparePurpleCard(page);
+  const handSize=await page.evaluate(()=>currentHand.length);
+  await send('touchStart',await center(card));
+  await send('touchMove',dest);
+  await send('touchMove',pad);
+  await send('touchEnd');
+  assert.equal(await target.isVisible(),false);
+  assert.deepEqual(await shape(),[[1,1],[1,0]]);
+  assert.equal(await page.evaluate(()=>currentHand.length),handSize);
+  assert.equal(await active(),before);
+  await page.locator('#table-piece-tools .piece-cancel').tap();
+  await page.evaluate(()=>{bonusInventory.purple=2;updateBonusInventoryUI()});
+  const badge=page.locator('.bonus-badge[data-bonus-key=purple]');
+  const start=await center(badge);
+  await send('touchStart',start);
+  // Only landscape layouts and portrait phones have bonuses below the controls.
+  if(start.y>padBottom)await send('touchMove',pad);
+  await send('touchMove',dest);
+  assert.deepEqual(await shape(),[[1],[1]],'leaving bonus tray does not rotate');
+  await send('touchMove',await center(target));
+  assert.deepEqual(await shape(),[[1,1]]);
+  assert.deepEqual(await page.evaluate(()=>activeBonusPlacement.shape),[[1,1]]);
+  assert.equal(await page.evaluate(()=>bonusInventory.purple),2);
+  await send('touchEnd');
+  assert.equal(await target.isVisible(),false);
+  assert.equal(await active(),before);
+  const loose=page.locator('#table-loose-piece');
+  await loose.waitFor();
+  await send('touchStart',await center(loose));
+  await send('touchMove',dest);
+  await send('touchMove',await center(target));
+  assert.deepEqual(await shape(),[[1],[1]]);
+  await send('touchCancel');
+  assert.equal(await target.isVisible(),false);
+  assert.equal(await page.evaluate(()=>bonusInventory.purple),2);
+  await page.evaluate(()=>{freePlacementsRemaining=1;updateBonusInventoryUI()});
+  await send('touchStart',await center(page.locator('.bonus-badge[data-bonus-key=free]')));
+  await send('touchMove',dest);
+  assert.equal(await target.isVisible(),false,'single squares do not need a turn pad');
+  await send('touchCancel');
+  assert.equal(await page.evaluate(()=>freePlacementsRemaining),1);
+  assert.deepEqual(errors,[]);
+  console.log('PASS swipe to rotate cards and bonuses',width,height);
+  await page.close();
+}
 async function testLoosePiece(width,height) {
   const {page,errors}=await open(width,height,true);
   await page.evaluate(()=>startLevel(1,{openingSeed:123}));
@@ -567,6 +672,7 @@ async function testTabletPlacement(width,height) {
     await page.close();
   }
   for (const [w,h] of [[1024,768],[768,1024],[960,540],[600,960]]) await testTabletViews(w,h);
+  for (const [w,h] of [[390,765],[768,1024],[1024,768],[844,390]]) await testTurnPad(w,h);
   await testRedCorner(390,765);
   await testRedCorner(768,1024);
   await testRedBonusRetry(390,680);

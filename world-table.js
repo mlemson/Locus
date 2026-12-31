@@ -199,6 +199,40 @@
       {filter:'brightness(1.2)',scale:'1.06'}, {scale:'.96',offset:.65}, {scale:'1'}
     ], {duration:180,easing:'ease-out'}));
   }
+  // Touch pointers stay captured by the hand or bonus tray throughout a drag.
+  // Read their coordinates, not pointerenter on the controls beneath them.
+  let turnPad, turnState = null;
+  function resetTurnPad() {
+    if (!turnState) return;
+    turnState = null;
+    turnPad.hidden = true;
+    turnPad.removeAttribute('data-turned');
+  }
+  function trackTurnPad(x,y) {
+    if (!turnPad || !selectedShape || (selectedShape.length === 1 && selectedShape[0].length === 1)) return;
+    if (!turnState) {
+      // A bonus coming up from below the controls must cross them safely.
+      const rail = turnPad.parentElement.getBoundingClientRect();
+      if (dragStartClientY >= rail.bottom && y >= rail.top && x >= rail.left && x <= rail.right) return;
+      turnPad.hidden = false;
+      turnState = {inside:false, rect:turnPad.getBoundingClientRect()};
+    }
+    const rect = turnState.rect;
+    if (!rect.width || !rect.height) return resetTurnPad();
+    // Require a clear exit before re-arming, so finger jitter can't spin a piece.
+    const margin = turnState.inside ? 9 : 0;
+    const inside = x >= rect.left-margin && x <= rect.right+margin &&
+      y >= rect.top-margin && y <= rect.bottom+margin;
+    if (inside === turnState.inside) return;
+    turnState.inside = inside;
+    turnPad.toggleAttribute('data-turned',inside);
+    if (!inside) return;
+    clearDraft();
+    rotateSelectedCard();
+  }
+  function turnPadTop() {
+    return turnState?.inside ? turnState.rect.top : null;
+  }
   function dragPreview(x,y,lift) {
     // Bridge the 2px grid gutters. Fall back to the fingertip along the top edge.
     for (const [dx,dy] of [[0,-lift],[-2,-lift-2],[2,2-lift],[0,0]]) {
@@ -268,6 +302,7 @@
     }
   }
   function suspend() {
+    resetTurnPad();
     clearDraft();
     expanded = pair = picking = null;
     if (!app) return;
@@ -294,6 +329,13 @@
       control.title = control.getAttribute('aria-label');
       control.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`);
     }
+    turnPad = document.createElement('div');
+    turnPad.id = 'table-turn-pad';
+    turnPad.hidden = true;
+    turnPad.setAttribute('aria-hidden','true');
+    turnPad.append($('rotate-card-btn').querySelector('svg').cloneNode(true));
+    turnPad.insertAdjacentHTML('beforeend','<span>Sleep hier om te draaien</span><span>90° gedraaid</span>');
+    $('card-action-buttons').append(turnPad);
     const help = button('Spelregels', '?', 'table-tool');
     help.onclick = () => showRulesModal();
     $('table-tools').append(help);
@@ -861,6 +903,10 @@
       }
       updateEdges(key);
     }
+    if (turnState) {
+      if (tablet || phone) turnState.rect = turnPad.getBoundingClientRect();
+      else resetTurnPad();
+    }
     if (draft && !currentDraft()) clearDraft();
     positionLoosePiece();
     fitCards();
@@ -878,7 +924,10 @@
     const zone = node?.closest?.('.table-zone-frame')?.querySelector(':scope > .zone') || node || frames.get(focused)?.zone;
     return parseFloat(zone && getComputedStyle(zone).getPropertyValue('--cell-size')) || 26;
   }
-  window.LocusTable = {enabled, layout, schedule, focus, suspend, fitCards, zoneForColor, cellSize, selectedPiece, parkPiece, clearDraft, dragPreview, finishPreview};
+  window.LocusTable = {
+    enabled, layout, schedule, focus, suspend, fitCards, zoneForColor, cellSize, selectedPiece,
+    parkPiece, clearDraft, dragPreview, finishPreview, trackTurnPad, turnPadTop, resetTurnPad
+  };
   addEventListener('resize', schedule);
   document.addEventListener('DOMContentLoaded', schedule);
 })();

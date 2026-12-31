@@ -1352,3 +1352,44 @@ body.game-ui-v5 .objective-toast.start-bonus {
     & #golden-unlock-content .reward-size { padding-bottom:0; }
   }
 }
+
+/* The turn target occupies the controls only while a piece is moving. */
+#table-turn-pad[hidden] { display:none !important; }
+body.table-ui #table-app#table-app #card-action-buttons:has(> #table-turn-pad:not([hidden])) {
+  position:relative !important;
+  & > :not(#table-turn-pad) { opacity:0 !important; pointer-events:none !important; }
+}
+#table-turn-pad:not([hidden]) {
+  position:absolute; inset:0; z-index:4; pointer-events:none; user-select:none;
+  display:flex; align-items:center; justify-content:center; text-align:center;
+  gap:10px; padding:0 10px; box-sizing:border-box; border-radius:12px;
+  color:#ffe3a2; background:linear-gradient(115deg,#273749,#344359 50%,#273749);
+  border:1.5px dashed #ffd17a; box-shadow:inset 0 0 14px #fbc56013;
+  font:700 14px/1.2 system-ui,sans-serif;
+  & svg { width:26px; height:26px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  & span:last-child { display:none; }
+  &[data-turned] {
+    color:#e4ffef; border-style:solid; border-color:#84e6bb;
+    background:linear-gradient(115deg,#18413f,#205953 50%,#18413f);
+    box-shadow:0 0 12px #63eabc30,inset 0 0 12px #83ffbf15;
+    & span:first-of-type { display:none; }
+    & span:last-child { display:block; }
+  }
+  @media (prefers-reduced-motion:no-preference) {
+    &[data-turned] svg { animation:table-quarter-turn .24s ease-out; }
+  }
+}
+body.table-tablet #table-turn-pad:not([hidden]), body.table-landscape #table-turn-pad:not([hidden]) {
+  flex-direction:column; gap:5px; font-size:13px;
+}
+@media (orientation:portrait) {
+  body.table-tablet #table-turn-pad:not([hidden]) { top:14px; }
+}
+@keyframes table-quarter-turn { from { transform:rotate(-90deg); } to { transform:rotate(0); } }
+body.table-ui #card-controls:has(#table-turn-pad[data-turned]) #card-options {
+  opacity:.22;
+}
+body.table-ui:has(#table-turn-pad[data-turned]) #drag-overlay .draggable {
+  filter:drop-shadow(0 4px 5px #0b193e55);
+  & .preview-cell-wrap > div { outline:1px solid #ffffffeb; box-shadow:inset 0 2px #ffffff50,inset 0 -3px #16234933 !important; }
+}
