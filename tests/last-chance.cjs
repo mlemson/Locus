@@ -53,6 +53,16 @@ const {chromium} = require('playwright');
         coins:getSpendableCoinCount(),used:lastChanceUsed,won:isCurrentObjectiveCompleted(),
         hand:currentHand.map(c=>c.id),pile:discardPile.map(c=>c.id)
       }));
+      const offer = page.locator('#table-end-block');
+      await setup();
+      assert.ok(await offer.isVisible(),'offer a single square when all remaining cards are locked');
+      await shot('locked');
+      await click('#table-end-block');
+      assert.equal((await state()).coins,1);
+      await shot('paid');
+      await page.evaluate(()=>{restoreBonusCharge('purchased');clearPurchasedPlacement()});
+      await click('#undo-inline-btn');
+      assert.ok(await offer.isHidden(),'undo restores normal final-hand cards');
       const start = await setup();
       const initial = await state();
       const domino = '#last-chance-options [data-card-id="'+start.id+'"]';
@@ -81,6 +91,7 @@ const {chromium} = require('playwright');
       await click('#last-chance-options button:first-child');
       await click('#new-cards-btn');
       await click(domino);
+      assert.ok(await offer.isHidden(),'last chance card stays playable');
       assert.deepEqual(await state(),initial);
       assert.equal(await page.locator('#card-options .card-option:not(.selection-disabled)').count(),1);
       await shot('picked');

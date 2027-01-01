@@ -23,6 +23,11 @@ in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
   **Duo** tijdens het kiezen om de keuze af te breken. Tik rechtstreeks op
   één kleur om dat veld te vergroten. Je handkaart blijft geselecteerd.
   Bij een nieuw bord begin je weer met alle beschikbare velden.
+- Zet op de tablet in het [spelmenu](docs/tablet-inzoomen.png) **Inzoomen bij slepen**
+  aan om tijdens het slepen van een kaart of bonus het bijpassende veld te vergroten.
+  Na plaatsen of annuleren keert je vorige weergave terug, ook bij **Duo**.
+  Bij meerkleurige blokjes kies je zelf het veld. De instelling staat standaard
+  uit en de browser onthoudt je keuze.
 - Op telefoon en tablet staan de kleurnamen en scores in de balk boven het bord.
   Tik op de **i** in een veld voor uitleg over de puntentelling.
 - Plaats een kaart door deze naar een geldige plek te slepen
@@ -30,13 +35,19 @@ in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
   stippellijn betekent dat de vorm daar niet past. De zet telt meteen bij
   loslaten op een geldige plek. Bij een hoekvorm mag het lege midden
   boven een gat in het raster vallen. [Bekijk de rode hoek in level 1.8](docs/rode-hoek.png)
-- Bij [speciale kaarten](docs/kaartbeloning.png) zie je onder de vorm de
+- Bij [speciale kaarten](docs/tablet-kaart.png) zie je onder de vorm de
   voorwaarde en de beloning. Tik op de kaart of begin te slepen voor uitleg
   op de plaats van het leveldoel. Je kunt de kaart ook aan de tekst oppakken.
   Op een geldige plek telt de [voorvertoning](docs/kaartbeloning-slepen.png)
   de munten of bonusvakjes onder je blokje. Een groen vinkje betekent dat je
   de beloning krijgt bij loslaten. Een kaart die punten moet scoren geeft de
   bonussen pas als de plaatsing je score verhoogt.
+  Na het plaatsen zie je [wat je verdient](docs/kaartbonus.png). Blokjes gaan
+  naar je bonusvoorraad, extra punten naar de kleur en een extra kaart naar je hand.
+  Als je apparaat minder beweging gebruikt, zie je de beloning kort op de plek van de zet.
+- Zijn je trekstapel en speelbare kaarten op? Tik op [**Koop bonusblok**](docs/bonusblok.png)
+  in je hand om voor twee munten één vakje te kopen. Sleep het naar een geldig
+  vakje in een kleur naar keuze. Bij annuleren krijg je de twee munten terug.
 - **Tijdens het slepen** verschijnen op de [telefoon](docs/draaivak.png) en
   tablet vakken voor spiegelen, draaien en annuleren.
   Op de tablet nemen die vakken de plek van je kaarten in, [rechts als je de

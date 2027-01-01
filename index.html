@@ -12121,9 +12121,9 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 
 	</style>
 	<link rel="stylesheet" href="responsive.css?v=20260914-final1">
-	<link rel="stylesheet" href="world-table.css?v=20270102-2">
+	<link rel="stylesheet" href="world-table.css?v=20270103-1">
 	<link rel="stylesheet" href="world4-citadel.css?v=20261220-1">
-	<script src="world-table.js?v=20270102-1"></script>
+	<script src="world-table.js?v=20270103-1"></script>
 	<script src="world4-citadel.js?v=20261220-1"></script>
 	<script src="world4-polish.js?v=20261220-1"></script>
 	<script>
@@ -12396,6 +12396,7 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 			</div>
 			<div class="menu-panel-separator" aria-hidden="true"></div>
 			<div class="menu-panel-group" aria-label="Weergave en hulpmiddelen">
+				<button class="menu-panel-item menu-panel-toggle" data-menu-icon="⛶" id="tablet-auto-zoom" type="button" aria-pressed="false"><span>Inzoomen bij slepen</span><small>Open het bijpassende kleurveld</small><small class="menu-toggle-state">Uit</small></button>
 				<button class="menu-panel-item menu-panel-toggle" data-menu-icon="◐" id="classic-mode-toggle" type="button" aria-pressed="false"><span>Klassieke versie</span><small class="menu-toggle-state">Uit</small></button>
 				<button class="menu-panel-item menu-panel-toggle" data-menu-icon="◇" id="debug-mode-toggle" type="button" aria-pressed="false"><span>Debug modus</span><small class="menu-toggle-state">Uit</small></button>
 			</div>
@@ -16763,8 +16764,11 @@ let shopLevel2Used = false;
 
 	function selectTableBonus(event, colorKey) {
 		if (!event.isPrimary || event.button !== 0) return;
-		const free = colorKey === 'free';
-		if (free ? freePlacementsRemaining <= 0 : !bonusInventory[colorKey]) return;
+		const purchased = colorKey === 'purchased';
+		const wildcard = purchased || colorKey === 'free';
+		if (purchased && !window.hasPurchasedPlacement) return;
+		if (colorKey === 'free' && freePlacementsRemaining <= 0) return;
+		if (!wildcard && !bonusInventory[colorKey]) return;
 		event.preventDefault();
 		event.stopPropagation();
 		// Tapping the same badge cancels, dragging it retries the parked shape.
@@ -16775,10 +16779,10 @@ let shopLevel2Used = false;
 			cleanupDragState({ clearBonus:true, updateInventory:true, hidePreview:true });
 		}
 		const meta = getBonusMeta(colorKey);
-		selectedColor = free ? { name:'multikleur', code:'rainbow' } : { name:meta.colorName, code:meta.colorCode };
-		selectedShape = free ? [[1]] : getBonusShape(colorKey);
-		activeBonusPlacement = { colorKey, tableBonus:true, shape:cloneShape(selectedShape) };
-		if (!free && document.body.classList.contains('table-phone')) autoZoomToColorZone(selectedColor);
+		selectedColor = wildcard ? { name:'multikleur', code:'rainbow' } : { name:meta.colorName, code:meta.colorCode };
+		selectedShape = wildcard ? [[1]] : getBonusShape(colorKey);
+		activeBonusPlacement = { colorKey, tableBonus:true, purchasedPlacement:purchased, shape:cloneShape(selectedShape) };
+		if (!wildcard && document.body.classList.contains('table-phone')) autoZoomToColorZone(selectedColor);
 		rotateButton.disabled = false;
 		mirrorButton.disabled = true;
 		markActiveBonusButton(colorKey);
@@ -19278,6 +19282,7 @@ let shopLevel2Used = false;
 						const bonusKey = WORLD4_COLOR_TO_BONUS_KEY[keyColor];
 						if (bonusKey) {
 							const amount = addBonusCharge(bonusKey, 1, { trackCollection: true });
+							if (amount) window.LocusTable?.showGain(cell,bonusKey,'+' + amount);
 							if (amount) keyReward = { colorKey:bonusKey, amount };
 							const label = BONUS_COLOR_CONFIG?.[bonusKey]?.label || bonusKey;
 							showObjectiveToast(`🗝️ Bonus gekregen: ${label}`);
@@ -19355,9 +19360,12 @@ let shopLevel2Used = false;
 			if (grantedAmount > 0) {
 				cell.dataset.bonusConsumed = 'true';
 				hasSymbol.classList.add('bonus-used');
-				const rect = cell.getBoundingClientRect();
-				const popupColor = bonusKey || zoneColor || 'white';
-				showScoreAnimation(rect.left + rect.width/2, rect.top + rect.height/2, "BONUS", popupColor);
+				if (window.LocusTable?.enabled()) {
+					window.LocusTable.showGain(cell,bonusKey,'+' + grantedAmount);
+				} else {
+					const rect = cell.getBoundingClientRect();
+					showScoreAnimation(rect.left + rect.width/2, rect.top + rect.height/2, "BONUS", bonusKey || zoneColor || 'white');
+				}
 				bonusClaim = createBonusClaim(cell, hasSymbol, bonusKey, grantedAmount);
 				if (!partOfShape) {
 					const lastHistory = historyStack[historyStack.length - 1];
@@ -21399,10 +21407,9 @@ let shopLevel2Used = false;
 	  selectedShape = null;
 	  selectedColor = null;
 	  if (rotateButton) rotateButton.disabled = true;
-	  renderCurrentHand();
-	  updateDrawButtonState();
+	  // Rebuild the final hand with the restored turn allowance.
 	  recomputeTurnCardFlags();
-	  applyTurnCardLocks();
+	  renderCurrentHand();
 	  updateUndoButton();
 	  try { if (window.LocusWorld4?.isWorld4?.()) saveGameState(); } catch (_) {}
 	  return;
@@ -21666,6 +21673,10 @@ function processDragPointerMove(ev) {
 		const dy = Math.abs(cursorY - dragStartClientY);
 		if ((dx + dy) >= moveThreshold) {
 			dragHasMoved = true;
+			if (usesTablePlacement(ev) && window.LocusTable.zoomForDrag(draggedColor)) {
+				renderBlock(draggedBlock, draggedShape, draggedColor);
+				({ offsetX, offsetY } = computeShapeCenterOffsets(draggedShape, getDragBlockCellMetrics(draggedBlock)));
+			}
 		}
 	}
 
@@ -22294,14 +22305,14 @@ document.addEventListener('pointermove', ev => {
 		if (clearBonus && activeBonusPlacement) {
 			// Geef gekochte plaatsing munten terug bij annuleren
 			if (updateInventory && activeBonusPlacement.colorKey === 'purchased') {
-				addCoin();
-				addCoin();
+				restoreBonusCharge('purchased');
 				clearPurchasedPlacement();
 			}
 			activeBonusPlacement = null;
 			markActiveBonusButton(null);
 			if (updateInventory) updateBonusInventoryUI();
 		}
+		window.LocusTable?.restoreDragView();
 		skipNextZoneClick = true;
 		setTimeout(() => { skipNextZoneClick = false; }, 80);
 		stopGlobalDragVisuals();
@@ -24421,6 +24432,7 @@ function getCollectedCoinCount(scores) {
 	}
 
 	function updateBuyPlacementButton() {
+	  window.LocusTable?.syncEndBlock();
 	  const btn = document.getElementById('buy-placement-btn');
 	  const preview = document.getElementById('purchased-block-preview');
 	  if (!btn) return;
@@ -24483,11 +24495,14 @@ function getCollectedCoinCount(scores) {
 	  if (window.LocusWorld4?.isWorld4?.()) saveGameState();
 	  updateBuyPlacementButton();
 	  
-	  showObjectiveToast('🌈 Blok gekocht! Sleep het icoon om te plaatsen.');
+	  if (!document.getElementById('table-end-block')) showObjectiveToast('🌈 Blok gekocht! Sleep het icoon om te plaatsen.');
 	}
 
 	function onPurchasedBlockPreviewClick(event) {
 	  if (!window.hasPurchasedPlacement) return;
+	  if (document.body.matches('.table-tablet,.table-phone')) {
+		return selectTableBonus(event, 'purchased');
+	  }
 	  const isMobileLayout = window.innerWidth <= MOBILE_BREAKPOINT;
 	  const isTouchDevice = ('ontouchstart' in window || navigator.maxTouchPoints > 0);
 	  const isPointerDown = !!(event && typeof event.type === 'string' && event.type.indexOf('pointer') === 0);
@@ -26476,6 +26491,10 @@ function getCollectedCoinCount(scores) {
 
 	function updateDrawButtonState() {
 	  if (!newCardsButton) return;
+	  // Offer the same single-square purchase in the spent hand. Never replace
+	  // a replay, a last-chance selection or a playable golden card.
+	  window.LocusTable?.showEndBlock(window.LocusTable.enabled() && currentLevel > 0 && !drawPile.length && !lastChanceCard &&
+		!(bonusEchoExtraTurns > 0 && discardPile.length) && !currentHand.some(isCardPlayable));
 	  if (lastChanceCard) {
 		newCardsButton.classList.remove('complete-round','ready-for-next-turn');
 		newCardsButton.disabled = false;
@@ -26731,7 +26750,8 @@ function getCollectedCoinCount(scores) {
 					pointsAwarded = colorKey ? BONUS_ECHO_SCORE_BONUS : 0;
 					if (pointsAwarded > 0 && colorKey) {
 						colorScoreBonuses[colorKey] = Number(colorScoreBonuses[colorKey] || 0) + pointsAwarded;
-						triggerBonusEchoGoalEffect(placementResult, `+${pointsAwarded}`);
+						if (window.LocusTable?.enabled()) window.LocusTable.showGain(placementResult.cells[0],colorKey,'+' + pointsAwarded,'points');
+						else triggerBonusEchoGoalEffect(placementResult, `+${pointsAwarded}`);
 					}
 				}
 				break;
@@ -26741,14 +26761,15 @@ function getCollectedCoinCount(scores) {
 						const key = BONUS_ORDER[Math.floor(Math.random() * BONUS_ORDER.length)];
 						if (key && BONUS_COLOR_CONFIG[key]) bonusRewards.push(key);
 					}
-					if (bonusRewards.length) triggerBonusEchoGoalEffect(placementResult, `+${BONUS_ECHO_BONUS_REWARD}`);
+					if (bonusRewards.length && !window.LocusTable?.enabled()) triggerBonusEchoGoalEffect(placementResult, `+${BONUS_ECHO_BONUS_REWARD}`);
 				}
 				break;
 			}
 			case 'replay':
 				if (meetsBonusRequirement && !wasReplayPlay && Number(playedCard.bonusEchoReplaysAvailable || 0) <= 0) {
 					replayGranted = true;
-					triggerBonusEchoGoalEffect(placementResult, '↻');
+					if (window.LocusTable?.enabled()) window.LocusTable.showGain(placementResult.cells?.[0],colorKey,'Extra kaart','replay');
+					else triggerBonusEchoGoalEffect(placementResult, '↻');
 				}
 				break;
 			default:
@@ -26829,6 +26850,7 @@ function getCollectedCoinCount(scores) {
 				if (!(bonusBoostActiveColors instanceof Set)) bonusBoostActiveColors = new Set();
 				if (!bonusBoostActiveColors.has(boostKey)) addedBoost = boostKey;
 				bonusBoostActiveColors.add(boostKey);
+				window.LocusTable?.showGain(placementResult.cells?.[0],boostKey,'2×','boost');
 				showObjectiveToast(`⚡ Bonus Boost actief: 2× ${BONUS_COLOR_CONFIG[boostKey].label} bonussen (dit level)`);
 			}
 		}
@@ -26863,7 +26885,10 @@ function getCollectedCoinCount(scores) {
 		bonusEchoBonusesGranted.forEach(key => {
 			if (key && BONUS_COLOR_CONFIG[key]) {
 				const grantedAmount = grantBonusCharge(key);
-				if (grantedAmount > 0) grants.push({ key, amount: grantedAmount });
+				if (grantedAmount > 0) {
+					grants.push({ key, amount: grantedAmount });
+					window.LocusTable?.showGain(placementResult.cells?.[0],key,'+' + grantedAmount);
+				}
 			}
 		});
 		bonusEchoBonusesGranted = grants;
@@ -31538,6 +31563,7 @@ function isWorld4CardAllowed(cardData) {
 		// Een normale tap moet alleen selecteren en floating preview + control buttons tonen.
 		const shouldSpawnBlock = forceDrag;
 		const isSameCard = (selectedCardElement === card) || (!!selectedCardId && !!card?.dataset?.cardId && selectedCardId === card.dataset.cardId);
+		if (!isSameCard || !forceDrag) window.LocusTable?.restoreDragView();
 		if (isSameCard && !forceDrag) {
 			cancelDesktopHoverDragKeepSelection({ showPreview: false });
 			// Clear any selected styling (DOM can be re-rendered, so be defensive).

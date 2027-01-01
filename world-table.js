@@ -319,7 +319,48 @@
   }
   // Only filter the frames. Level rules still own zone visibility and scoring.
   let pair = null, picking = null;
+  const zoomPreference = 'locusTabletDragZoom';
+  let autoZoom = false, previousView = null;
+  function setupDragZoom() {
+    const control = $('tablet-auto-zoom');
+    const sync = () => {
+      control.setAttribute('aria-pressed',String(autoZoom));
+      control.querySelector('.menu-toggle-state').textContent = autoZoom ? 'Aan' : 'Uit';
+    };
+    try { autoZoom = localStorage.getItem(zoomPreference) === '1'; } catch {}
+    sync();
+    control.onclick = () => {
+      autoZoom = !autoZoom;
+      try { localStorage.setItem(zoomPreference,autoZoom ? '1' : '0'); } catch {}
+      sync();
+      if (!autoZoom) restoreDragView();
+    };
+  }
+  function zoomForDrag(color) {
+    if (!tablet || !autoZoom || previousView || !color || color.name === 'multikleur') return false;
+    const match = [...frames].find(([,item]) => item.zone.dataset.color === color.name);
+    if (!match || match[1].zone.style.display === 'none' || match[0] === expanded) return false;
+    const scroll = [...frames.values()].filter(item=>!item.frame.hidden)
+      .map(({zone})=>[zone,zone.scrollLeft,zone.scrollTop]);
+    previousView = {expanded,pair,picking,focused,scroll};
+    focused = expanded = match[0];
+    pair = picking = null;
+    layout();
+    return true;
+  }
+  function restoreDragView() {
+    if (!previousView) return;
+    const {scroll} = previousView;
+    ({expanded,pair,picking,focused} = previousView);
+    previousView = null;
+    layout();
+    for (const [zone,x,y] of scroll) {
+      zone.scrollLeft = x;
+      zone.scrollTop = y;
+    }
+  }
   function showFields(keys) {
+    previousView = null;
     picking = null;
     pair = keys.length === 2 ? keys : null;
     expanded = keys.length === 1 ? keys[0] : null;
@@ -340,6 +381,7 @@
     const duo = button('Kies twee kleuren','Duo','table-view');
     duo.id = 'table-duo';
     duo.onclick = () => {
+      previousView = null;
       picking = picking ? null : [];
       layout();
     };
@@ -352,7 +394,7 @@
     const available = key => visible.some(([k,item]) => k === key &&
       (!item.generation || item.generation === item.zone.querySelector('.cell')));
     if (!tablet || (expanded && !available(expanded)) || pair?.some(k => !available(k))) {
-      expanded = pair = picking = null;
+      previousView = expanded = pair = picking = null;
     }
     if (visible.length < 2 || picking?.some(k => !available(k))) picking = null;
     const all = $('table-all'), duo = $('table-duo');
@@ -376,7 +418,7 @@
   function suspend() {
     resetDragPads();
     clearDraft();
-    expanded = pair = picking = null;
+    previousView = expanded = pair = picking = null;
     if (!app) return;
     for (const [node, marker] of homes) if (marker.parentNode) marker.after(node);
     for (const {zone} of frames.values()) {
@@ -398,6 +440,7 @@
     hint.innerHTML = '<span></span><strong></strong>';
     $('table-objective').append(hint);
     createViewControls();
+    setupDragZoom();
     enableQuickTap($('undo-inline-btn'));
     for (const [id,path] of [
       ['rotate','M20 10a8 8 0 1 0-2 8 M20 4v6h-6'],
@@ -690,6 +733,107 @@
     }
     card.setAttribute('aria-label', [color, data.shapeName, reward.rule, reward.result].join('. '));
     card.append(legend);
+  }
+  // The hand is rebuilt after plays. Keep the purchase tied to the same
+  // wallet and pending piece as the + button, including refunds and undo.
+  function showEndBlock(show) {
+    const hand = $('card-options');
+    if (!hand) return;
+    if (!show) {
+      $('table-end-block')?.remove();
+      return;
+    }
+    if (!$('table-end-block')) {
+      const offer = document.createElement('button');
+      offer.id = 'table-end-block';
+      offer.type = 'button';
+      offer.innerHTML = '<i aria-hidden="true"></i><span><strong></strong><small></small></span>';
+      offer.addEventListener('click', e => {
+        e.stopPropagation();
+        if (!window.hasPurchasedPlacement) onBuyPlacementClick();
+      });
+      offer.addEventListener('pointerdown', e => {
+        e.stopPropagation();
+        if (!window.hasPurchasedPlacement) return;
+        e.preventDefault();
+        onPurchasedBlockPreviewClick(e);
+      });
+      hand.append(offer);
+    }
+    syncEndBlock();
+  }
+  function syncEndBlock() {
+    const offer = $('table-end-block');
+    if (!offer) return;
+    const bought = !!window.hasPurchasedPlacement;
+    const coins = getSpendableCoinCount();
+    offer.disabled = !bought && coins < 2;
+    offer.classList.toggle('bought',bought);
+    const title = bought ? 'Sleep naar het bord' : 'Koop bonusblok';
+    const detail = bought ? 'Elke kleur' : offer.disabled ? coins+' / 2 munten' : '2 munten';
+    if (offer.querySelector('strong').textContent !== title) offer.querySelector('strong').textContent = title;
+    if (offer.querySelector('small').textContent !== detail) offer.querySelector('small').textContent = detail;
+  }
+
+  // Read the origin while the piece is still on the board, then find the
+  // destination after the hand and bonus badges have been rebuilt.
+  let gainIndex = 0;
+  function showGain(cell,key,text,kind='bonus') {
+    if (!enabled() || !app || !cell?.isConnected) return;
+    const origin = cell.getBoundingClientRect();
+    const order = gainIndex++;
+    const color = colors.find(([k])=>k===key)?.[2] || '#ffdb83';
+    requestAnimationFrame(()=>{
+      gainIndex = 0;
+      if (!cell.isConnected || !enabled()) return;
+      const target = kind === 'points' ? $('table-score-'+key) :
+        kind === 'replay' ? document.querySelector('#card-options .card-replay-copy:last-child') :
+        document.querySelector('#bonus-inventory [data-bonus-key="'+key+'"]');
+      const dest = target?.getBoundingClientRect();
+      const token = document.createElement('div');
+      token.className = 'table-gain';
+      token.dataset.kind = kind;
+      token.setAttribute('aria-hidden','true');
+      token.style.setProperty('--gain-color',color);
+      const mark = document.createElement('span');
+      if (kind === 'points' || kind === 'replay') mark.textContent = kind === 'points' ? '★' : '↻';
+      else for (const [value] of getBonusShape(key)) {
+        const tile = document.createElement('i');
+        if (value === 2) tile.className = 'optional';
+        mark.append(tile);
+      }
+      token.append(mark,text);
+      document.body.append(token);
+      const clamp = (v,edge,pad=58)=>Math.max(pad,Math.min(v,edge-pad));
+      const x = clamp(origin.left+origin.width/2,innerWidth,kind === 'replay' ? 85 : 46);
+      const y = clamp(origin.top+origin.height/2,innerHeight);
+      token.style.left = x+'px';
+      token.style.top = y+'px';
+      const dx = dest?.width ? dest.left+dest.width/2-x : 0;
+      const dy = dest?.width ? dest.top+dest.height/2-y : -45;
+      if (reducedMotion() || !token.animate) {
+        token.style.top = clamp(y+(y<innerHeight/2 ? 1 : -1)*(42+order*46),innerHeight,26)+'px';
+        setTimeout(()=>token.remove(),950);
+        return;
+      }
+      const at = (tx,ty,scale)=>'translate(-50%,-50%) translate('+tx+'px,'+ty+'px) scale('+scale+')';
+      const lift = y<100 ? 48 : -48;
+      const fly = token.animate([
+        {transform:at(0,0,.5),opacity:0},
+        {transform:at(0,lift,1.08),opacity:1,offset:.18},
+        {transform:at(0,lift,1),opacity:1,offset:.43},
+        {transform:at(dx*.55,dy*.5+lift,.88),opacity:1,offset:.72},
+        {transform:at(dx,dy,.45),opacity:0}
+      ],{duration:900,delay:order*180,easing:'ease-in-out',fill:'both'});
+      fly.oncancel = ()=>token.remove();
+      fly.onfinish = ()=>{
+        token.remove();
+        if (target?.isConnected) target.animate([
+          {boxShadow:'0 0 0 3px '+color,filter:'brightness(1.7)'},
+          {boxShadow:'0 0 0 8px transparent',filter:'brightness(1)'}
+        ],{duration:410,easing:'ease-out'});
+      };
+    });
   }
   function updateCardReward() {
     const hint = $('table-reward');
@@ -1021,6 +1165,7 @@
     $('controls').style.setProperty('--table-menu-right', `${Math.max(8, innerWidth - menuButton.right)}px`);
     for (const [key, item] of frames) {
       const {zone} = item;
+      if (previousView && item.frame.hidden) continue;
       const cell = sizes.get(key);
       const cellSize = cell + 'px';
       setStyleIfChanged(zone.style, '--cell-size', cellSize);
@@ -1098,7 +1243,7 @@
     return parseFloat(zone && getComputedStyle(zone).getPropertyValue('--cell-size')) || 26;
   }
   window.LocusTable = {
-    enabled, layout, schedule, focus, suspend, fitCards, addCardReward, zoneForColor, cellSize, selectedPiece,
+    enabled, layout, schedule, focus, suspend, zoomForDrag, restoreDragView, showEndBlock, syncEndBlock, showGain, fitCards, addCardReward, zoneForColor, cellSize, selectedPiece,
     parkPiece, clearDraft, dragPreview, finishPreview, trackDragPads, dragPadPosition, resetDragPads, releaseDragPads
   };
   addEventListener('resize', schedule);

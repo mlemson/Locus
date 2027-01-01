@@ -141,10 +141,115 @@ async function touchDrag(page) {
   }
   return drag;
 }
+async function testTabletZoomAndEndBlock(width,height) {
+  const {page,errors}=await open(width,height,true);
+  const fields=page.locator('.table-zone-frame:visible');
+  const menu=page.locator('#menu-toggle');
+  const toggle=page.locator('#tablet-auto-zoom');
+  const card=page.locator('#card-options .card-option').first();
+  const offer=page.locator('#table-end-block');
+  const cdp=await page.context().newCDPSession(page);
+  const center=async(locator,dy=0)=>{
+    const r=await locator.boundingBox();
+    return {x:r.x+r.width/2,y:r.y+r.height/2+dy};
+  };
+  const send=async(type,p)=>{
+    await cdp.send('Input.dispatchTouchEvent',{type,touchPoints:p?[p]:[]});
+    await page.waitForTimeout(120);
+  };
+  const shot=async label=>{
+    if(!process.env.SCREENSHOT_DIR)return;
+    fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});
+    await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,label+'-'+width+'.png')});
+  };
+  const lift=await page.evaluate(()=>TOUCH_FINGER_LIFT_PX);
+  await menu.tap();
+  assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+  await toggle.tap();
+  assert.equal(await toggle.getAttribute('aria-pressed'),'true');
+  await shot('zoom-menu');
+  await menu.tap();
+  await preparePurpleCard(page);
+  await page.locator('#table-duo').tap();
+  for(const key of ['green','blue']) await page.locator('.table-tab[aria-controls='+key+'-zone]').tap();
+  assert.equal(await fields.count(),2);
+  await card.tap();
+  assert.equal(await fields.count(),2,'tapping does not zoom');
+  const board=await center(page.locator('#board'));
+  await send('touchStart',await center(card));
+  await send('touchMove',board);
+  assert.equal(await fields.count(),1);
+  assert.equal(await fields.getAttribute('data-zone'),'purple');
+  const cell=page.locator('#purple-grid [data-x="3"][data-y="4"]');
+  await send('touchMove',await center(cell,lift));
+  await shot('zoom-drag');
+  assert.equal(await page.locator('[data-placement=valid]').count(),3);
+  await send('touchEnd');
+  assert.equal(await fields.count(),2,'Duo restored after placement');
+  assert.equal(await page.locator('#purple-grid .active').count(),3);
+  await page.locator('#table-all').tap();
+  await page.evaluate(()=>{bonusInventory.green=2;updateBonusInventoryUI()});
+  await send('touchStart',await center(page.locator('.bonus-badge[data-bonus-key=green]')));
+  await send('touchMove',board);
+  assert.equal(await fields.getAttribute('data-zone'),'green');
+  await send('touchMove',await center(page.locator('#table-cancel-pad')));
+  await send('touchEnd');
+  assert.equal(await fields.count(),5,'cancel restores all zones');
+  assert.equal(await page.evaluate(()=>bonusInventory.green),2);
+  await page.evaluate(()=>{
+    currentHand=[];drawPile=[];bonusEchoExtraTurns=0;
+    resetCoins();
+    renderCurrentHand();
+  });
+  await offer.waitFor();
+  assert.ok(await offer.isDisabled());
+  await page.evaluate(()=>{for(let i=0;i<5;i++)addCoin()});
+  await shot('bonus-buy');
+  const balance=()=>page.evaluate(()=>getSpendableCoinCount());
+  const before=await balance();
+  await offer.tap();
+  assert.equal(await balance(),before-2);
+  assert.equal(await page.evaluate(()=>window.hasPurchasedPlacement),true);
+  await shot('bonus-paid');
+  await send('touchStart',await center(offer));
+  await send('touchMove',board);
+  await send('touchMove',await center(page.locator('#table-cancel-pad')));
+  await send('touchEnd');
+  assert.equal(await balance(),before,'cancelling refunds purchase');
+  await offer.tap();
+  await send('touchStart',await center(offer));
+  await send('touchMove',board);
+  assert.equal(await fields.count(),5,'wildcard leaves all colors available');
+  const start=page.locator('#green-grid .bold-cell:not(.void-cell,.portal-cell)').first();
+  await send('touchMove',await center(start,lift));
+  assert.equal(await start.getAttribute('data-placement'),'valid');
+  await send('touchEnd');
+  assert.equal(await page.evaluate(()=>window.hasPurchasedPlacement),false);
+  assert.equal(await page.locator('#green-grid .active').count(),1);
+  assert.equal(await balance(),before-2);
+  await page.locator('#undo-inline-btn').tap();
+  assert.equal(await balance(),before);
+  await page.reload();
+  await page.waitForTimeout(500);
+  assert.equal(await toggle.getAttribute('aria-pressed'),'true','preference persists');
+  await menu.tap();
+  await toggle.tap();
+  assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+  assert.deepEqual(errors,[]);
+  console.log('PASS tablet drag zoom and paid final placement',width);
+  await page.close();
+}
+
 async function testCardReward(width,height) {
   const {page,errors}=await open(width,height,true);
   await page.evaluate(()=>{
     startLevel(30,{openingSeed:123,openingObjective:'level-30-ultimate-champion'});
+    window.gains=[];
+    new MutationObserver(records=>{
+      for(const {addedNodes} of records) for(const node of addedNodes) {
+        if(node.matches?.('.table-gain')) gains.push([node.dataset.kind,node.textContent]);
+      }
+    }).observe(document.body,{childList:true});
     const variants=['points','bonus','replay'];
     currentHand.slice(0,3).forEach((card,i)=>{
       const color=[{name:'paars',code:'#9a70cd'},{name:'blauw',code:'#649ac4'},{name:'rood',code:'#b15962'}][i];
@@ -178,7 +283,13 @@ async function testCardReward(width,height) {
   const fits=await cards.evaluateAll(nodes=>nodes.map(node=>{
     const band=node.querySelector('.card-reward').getBoundingClientRect();
     const cells=[...node.querySelectorAll('.card-cell')].map(c=>c.getBoundingClientRect());
-    return cells.every(c=>c.bottom<=band.top && c.top>=node.getBoundingClientRect().top)
+    const card=node.getBoundingClientRect();
+    const gapTop=Math.min(...cells.map(c=>c.top))-card.top;
+    const gapBottom=band.top-Math.max(...cells.map(c=>c.bottom));
+    const gapLeft=Math.min(...cells.map(c=>c.left))-card.left;
+    const gapRight=card.right-Math.max(...cells.map(c=>c.right));
+    return Math.min(gapTop,gapBottom,gapLeft,gapRight)>=0
+      && Math.abs(gapTop-gapBottom)<1.5 && Math.abs(gapLeft-gapRight)<1.5
       && [...node.querySelectorAll('.card-reward span')].every(el=>el.getBoundingClientRect().width<=band.width);
   }));
   assert.ok(fits.every(Boolean),'card labels and shapes fit '+width+' '+fits);
@@ -210,12 +321,14 @@ async function testCardReward(width,height) {
   assert.equal(await page.evaluate(()=>colorScoreBonuses.purple),0);
   await send('touchEnd');
   assert.equal(await page.evaluate(()=>colorScoreBonuses.purple),20);
+  assert.ok(await page.evaluate(()=>gains.some(([kind,label])=>kind==='points'&&label.includes('+20'))));
   assert.ok(await hint.isHidden());
   if(width===1180) {
     await page.locator('#undo-inline-btn').tap();
     assert.equal(await page.evaluate(()=>colorScoreBonuses.purple),0);
     await page.evaluate(()=>{
       const card=currentHand[0];
+      gains.length=0;
       card.bonusEchoVariant='replay';
       const center=document.querySelector('[data-test-center]');
       const zone=center.closest('.zone');
@@ -234,6 +347,16 @@ async function testCardReward(width,height) {
     await send('touchEnd');
     assert.equal(await page.evaluate(()=>currentHand.some(c=>c.isBonusEchoReplayCopy)),true);
     assert.equal(await page.locator('.card-replay-copy .card-reward').count(),0);
+    assert.ok(await page.evaluate(()=>gains.some(([kind])=>kind==='replay')));
+    assert.ok(await page.evaluate(()=>gains.filter(([kind,label])=>kind==='bonus'&&label==='+1').length>=2));
+    if(process.env.SCREENSHOT_DIR) {
+      await page.evaluate(()=>{
+        for(const token of document.querySelectorAll('.table-gain')) {
+          for(const a of token.getAnimations()) {a.pause();a.currentTime=640;}
+        }
+      });
+      await shot('gains');
+    }
     await page.locator('#undo-inline-btn').tap();
     await page.evaluate(()=>{
       Object.assign(currentHand[0],{isBonusEcho:false,isBonusBoost:true});
@@ -916,6 +1039,7 @@ async function testTabletPlacement(width,height) {
   }
   for (const [w,h] of [[1024,768],[768,1024],[960,540],[600,960]]) await testTabletViews(w,h);
   for (const [w,h] of [[390,765],[768,1024],[1024,768],[844,390]]) await testTurnPad(w,h);
+  for (const [w,h] of [[1180,820],[768,1024]]) await testTabletZoomAndEndBlock(w,h);
   for (const [w,h] of [[1180,820],[768,1024],[390,765],[960,540]]) await testCardReward(w,h);
   await testRedCorner(390,765);
   await testRedCorner(768,1024);
