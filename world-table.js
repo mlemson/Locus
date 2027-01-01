@@ -123,16 +123,19 @@
     tools.style.top=clamp(beside!==null ? top+(h-th)/2 :
       below+th+4<=board.bottom ? below : top-th-10,board.top+4,board.bottom-th-4)+'px';
   }
-  function clearDraft() {
+  function clearDraft(replacing = false) {
     if (loose) {
       loose.piece.remove();
       loose.tools.remove();
       loose=null;
     }
     if (!draft) return;
-    for (const c of draft.cells) c.removeAttribute('data-placement');
-    draft.zone.style.removeProperty('--piece-tint');
+    for (const c of draft.cells) {
+      c.removeAttribute('data-placement');
+      c.style.removeProperty('--piece-tint');
+    }
     draft = null;
+    if (!replacing) updateCardReward();
   }
   function currentDraft() {
     return (phone || tablet) && draft && draft.source === selectedPiece() &&
@@ -161,20 +164,22 @@
     const source = selectedPiece();
     if (!anchor || !source || !selectedShape || !selectedColor) return clearDraft();
     if (draft?.anchor === anchor && draft.shape === selectedShape && draft.source === source) return;
-    clearDraft();
+    clearDraft(true);
     const zone = anchor.closest('.zone');
     const center = shapeCenter();
     const x = Number(anchor.dataset.x) - center.x;
     const y = Number(anchor.dataset.y) - center.y;
     const matches = selectedColor.name === 'multikleur' || selectedColor.name === zone.dataset.color;
-    const valid = matches && canPlace(zone,x,y,selectedShape);
-    if (!valid && anchor.classList.contains('void-cell')) return;
-    if (selectedColor.name !== 'multikleur') zone.style.setProperty('--piece-tint',selectedColor.code);
+    const pending = matches && validPlacementCells(zone,x,y,selectedShape);
+    const valid = !!pending;
+    if (!valid && anchor.classList.contains('void-cell')) return updateCardReward();
     const cells = [];
     selectedShape.forEach((row,j) => row.forEach((value,i) => {
       if (!value) return;
       const cell = getCell(zone,x+i,y+j);
-      if (!cell || (isOptionalShapeCell(value) && cell.classList.contains('active'))) return;
+      if (!cell || (isOptionalShapeCell(value) &&
+          (cell.classList.contains('active') || (valid && !pending.optionalCells.includes(cell))))) return;
+      if (selectedColor.name !== 'multikleur') cell.style.setProperty('--piece-tint',selectedColor.code);
       cell.dataset.placement = !valid ? 'blocked' : isOptionalShapeCell(value) ? 'optional' : 'valid';
       cells.push(cell);
     }));
@@ -183,6 +188,7 @@
       cells.push(anchor);
     }
     draft = {anchor,zone,x,y,cells,valid,shape:selectedShape,source};
+    if (source.reward) updateCardReward();
   }
   // Release only plays the visible footprint. Never search for a different
   // destination when a finger leaves the grid or a move is invalid.
@@ -385,6 +391,12 @@
     app.id = 'table-app';
     app.innerHTML = '<header id="table-header"><div id="table-brand"><span class="table-mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span>LOCUS<small>Een wereld in elke zet</small></span></div><div id="table-objective"></div><div id="table-tools"></div></header><aside id="table-status" aria-label="Score en bonussen"></aside><section id="table-world" aria-label="Speelwereld"><nav id="table-tabs" aria-label="Kies een kleurgebied"></nav><div id="table-stage"></div></section><aside id="table-hand" aria-label="Jouw hand"></aside>';
     document.body.append(app);
+    const hint = document.createElement('div');
+    hint.id = 'table-reward';
+    hint.setAttribute('role','status');
+    hint.hidden = true;
+    hint.innerHTML = '<span></span><strong></strong>';
+    $('table-objective').append(hint);
     createViewControls();
     enableQuickTap($('undo-inline-btn'));
     for (const [id,path] of [
@@ -504,7 +516,17 @@
     $('table-status').append(details);
     new MutationObserver(updateColorScores).observe($('scoreboard'), {subtree:true, childList:true, characterData:true});
     updateColorScores();
-    new MutationObserver(schedule).observe($('card-options'), {childList:true, subtree:true, attributes:true, attributeFilter:['class']});
+    // Selecting a card shouldn't remeasure all five zones. Only changes to
+    // the hand itself can affect the space available for the board.
+    new MutationObserver(records => {
+      if (!enabled()) return;
+      updateCardReward();
+      if (records.some(r => r.target === $('card-options'))) schedule();
+      else {
+        updateCancel();
+        if (records.some(r => r.type === 'childList')) positionLoosePiece();
+      }
+    }).observe($('card-options'), {childList:true, subtree:true, attributes:true, attributeFilter:['class']});
   }
   function updateColorScores() {
     for (const [key, item] of frames) {
@@ -637,12 +659,78 @@
       style.setProperty(name, value, priority);
     }
   }
+  // The card stays one large drag target. Its legend is never a separate button.
+  function addCardReward(card) {
+    const data = card.cardData;
+    const type = data.isBonusEcho ? data.bonusEchoVariant || 'replay' : 'boost';
+    const color = data.color.name;
+    const pts = '+' + BONUS_ECHO_SCORE_BONUS;
+    const extra = '+' + BONUS_ECHO_BONUS_REWARD;
+    const coins = BONUS_ECHO_REQUIRED_COINS, bonuses = BONUS_ECHO_REQUIRED_BONUSES;
+    const reward = {
+      points: {goal:coins+' munten', prize:pts+' punten', short:coins+' munten → '+pts, mini:coins+' ● → '+pts, tiny:pts,
+        rule:'Bedek '+coins+' munten', result:pts+' punten in '+(color==='multikleur'?'deze kleur':color), need:coins},
+      replay: {goal:bonuses+' bonusvakjes', prize:'Speel nog eens', short:bonuses+' bonussen → ↻', mini:bonuses+' ▣ → ↻', tiny:'↻',
+        rule:'Bedek '+bonuses+' bonusvakjes', result:'Speel deze kaart opnieuw', need:bonuses},
+      bonus: {goal:'Scoor punten', prize:extra+' bonussen', short:'Scoor → '+extra+' bonussen', mini:'Scoor → '+extra+' ▣', tiny:extra,
+        rule:'Scoor met deze kaart', result:extra+' willekeurige bonussen'},
+      boost: {goal:'Na plaatsing', prize:'2× bonus '+color, short:'2× bonus', tiny:'2×',
+        rule:'Na plaatsing, dit level', result:'2× bonus voor '+color}
+    }[type];
+    if (!reward) return;
+    card.reward = {...reward,type};
+    const legend = document.createElement('div');
+    legend.className = 'card-reward';
+    legend.setAttribute('aria-hidden','true');
+    for (const key of ['goal','prize','short','tiny']) {
+      const part = document.createElement('span');
+      part.className = 'reward-'+key;
+      part.textContent = reward[key];
+      legend.append(part);
+    }
+    card.setAttribute('aria-label', [color, data.shapeName, reward.rule, reward.result].join('. '));
+    card.append(legend);
+  }
+  function updateCardReward() {
+    const hint = $('table-reward');
+    const card = selectedPiece();
+    const reward = card?.reward;
+    if (!hint) return;
+    if (!reward) { hint.hidden = true; return; }
+    let rule = reward.rule, ready = false;
+    if (reward.need && draft?.valid && draft.source === card) {
+      const coins = reward.type === 'points';
+      const count = draft.cells.filter(cell => {
+        if (coins) return cell.classList.contains('gold-cell');
+        const symbol = cell.querySelector('.symbol');
+        return cell.dataset.bonusConsumed !== 'true' && cell.dataset.bonusUpgradeEvent !== 'true' &&
+          symbol && !symbol.matches('.upgrade-shop-symbol,.mega-bonus-symbol') && getBonusKeyFromSymbol(symbol);
+      }).length;
+      ready = count >= reward.need;
+      rule = (ready ? '✓ ' : '') + Math.min(count,reward.need) + '/' + reward.goal;
+    }
+    if (hint.hidden) hint.hidden = false;
+    hint.classList.toggle('ready',ready);
+    if (hint.firstChild.textContent !== rule) hint.firstChild.textContent = rule;
+    if (hint.lastChild.textContent !== reward.result) hint.lastChild.textContent = reward.result;
+  }
   function fitCards() {
     document.querySelectorAll('#card-options .card-option').forEach(card => {
       const cols = Number(card.dataset.shapeCols) || 3, rows = Number(card.dataset.shapeRows) || 4;
+      const w = card.clientWidth, h = card.clientHeight;
       const insetX = tablet ? 12 : 24;
-      const insetY = tablet ? 16 : 30;
-      const size = Math.max(tablet ? 6 : 7, Math.min(22, (card.clientWidth - insetX) / cols, (card.clientHeight - insetY) / rows));
+      let insetY = tablet ? 16 : 30;
+      if (card.reward) {
+        const full = w >= 107 && h >= 110;
+        const compact = w >= 78 && h >= 72;
+        card.dataset.legend = full ? 'full' : compact ? 'compact' : 'tiny';
+        const label = card.querySelector('.reward-short');
+        const narrow = w < (card.reward.type === 'bonus' ? 128 : 109);
+        const text = narrow && card.reward.mini ? card.reward.mini : card.reward.short;
+        if (label.textContent !== text) label.textContent = text;
+        insetY = (full ? 48 : compact ? 28 : 23) + 2 * (rows-1);
+      }
+      const size = Math.max(card.reward ? 3 : tablet ? 6 : 7, Math.min(22, (w - insetX) / cols, (h - insetY) / rows));
       card.style.setProperty('--preview-cell', `${size}px`);
       const pattern = card.querySelector('.card-pattern');
       if (pattern) {
@@ -991,10 +1079,14 @@
     if (draft && !currentDraft()) clearDraft();
     positionLoosePiece();
     fitCards();
+    updateCardReward();
+    updateCancel();
+    if (typeof invalidateLayoutCache === 'function') invalidateLayoutCache();
+  }
+  function updateCancel() {
     $('table-cancel').disabled = !(document.querySelector('#card-options .selected') ||
       (typeof activeBonusPlacement !== 'undefined' && activeBonusPlacement) ||
       (typeof draggedBlock !== 'undefined' && draggedBlock));
-    if (typeof invalidateLayoutCache === 'function') invalidateLayoutCache();
   }
   function zoneForColor(color) {
     const name = typeof color === 'object' ? color?.name : color;
@@ -1006,7 +1098,7 @@
     return parseFloat(zone && getComputedStyle(zone).getPropertyValue('--cell-size')) || 26;
   }
   window.LocusTable = {
-    enabled, layout, schedule, focus, suspend, fitCards, zoneForColor, cellSize, selectedPiece,
+    enabled, layout, schedule, focus, suspend, fitCards, addCardReward, zoneForColor, cellSize, selectedPiece,
     parkPiece, clearDraft, dragPreview, finishPreview, trackDragPads, dragPadPosition, resetDragPads, releaseDragPads
   };
   addEventListener('resize', schedule);

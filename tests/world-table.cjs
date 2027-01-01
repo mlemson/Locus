@@ -141,6 +141,122 @@ async function touchDrag(page) {
   }
   return drag;
 }
+async function testCardReward(width,height) {
+  const {page,errors}=await open(width,height,true);
+  await page.evaluate(()=>{
+    startLevel(30,{openingSeed:123,openingObjective:'level-30-ultimate-champion'});
+    const variants=['points','bonus','replay'];
+    currentHand.slice(0,3).forEach((card,i)=>{
+      const color=[{name:'paars',code:'#9a70cd'},{name:'blauw',code:'#649ac4'},{name:'rood',code:'#b15962'}][i];
+      const matrix=[[[1,1,1],[1,0,0]],[[1],[1],[1],[1]],[[0,1],[1,1],[1,0]]][i];
+      Object.assign(card,{isBonusEcho:true,bonusEchoVariant:variants[i],color,matrix});
+    });
+    renderCurrentHand();
+    const grid=document.getElementById('purple-grid');
+    const x=Math.floor(Number(grid.dataset.cols)/2), y=Math.floor(Number(grid.dataset.rows)/2);
+    const zone=grid.closest('.zone');
+    for(let i=-1;i<=1;i++) {
+      const c=getCell(zone,x+i,y);
+      c.classList.toggle('gold-cell',i>=0);
+      if(!i) c.dataset.testCenter='1';
+    }
+    getCell(zone,x-1,y+1).classList.remove('gold-cell');
+  });
+  const shot=async label=>{
+    if(!process.env.SCREENSHOT_DIR)return;
+    fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});
+    await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'reward-'+width+'-'+label+'.png')});
+  };
+  await page.waitForTimeout(600);
+  if(width<600) await page.locator('.table-tab[aria-controls=purple-zone]').tap();
+  const cards=page.locator('#card-options .card-option');
+  const hint=page.locator('#table-reward');
+  await page.waitForTimeout(500);
+  await shot('hand');
+  assert.equal(await cards.locator('.card-reward:visible').count(),3);
+  assert.equal(await cards.locator('.card-echo-tooltip:visible').count(),0);
+  const fits=await cards.evaluateAll(nodes=>nodes.map(node=>{
+    const band=node.querySelector('.card-reward').getBoundingClientRect();
+    const cells=[...node.querySelectorAll('.card-cell')].map(c=>c.getBoundingClientRect());
+    return cells.every(c=>c.bottom<=band.top && c.top>=node.getBoundingClientRect().top)
+      && [...node.querySelectorAll('.card-reward span')].every(el=>el.getBoundingClientRect().width<=band.width);
+  }));
+  assert.ok(fits.every(Boolean),'card labels and shapes fit '+width+' '+fits);
+  const card=cards.first();
+  const band=card.locator('.card-reward');
+  const point=async(el,dy=0)=>{
+    const b=await el.boundingBox();
+    return {x:b.x+b.width/2,y:b.y+b.height/2+dy};
+  };
+  const b=await point(band);
+  await page.touchscreen.tap(b.x,b.y);
+  await hint.waitFor();
+  await shot('selected');
+  assert.match(await hint.textContent(),/Bedek 2 munten.*20 punten in paars/);
+  const cdp=await page.context().newCDPSession(page);
+  const send=async(type,p)=>{
+    await cdp.send('Input.dispatchTouchEvent',{type,touchPoints:p?[p]:[]});
+    await page.waitForTimeout(130);
+  };
+  const cell=page.locator('[data-test-center]');
+  const dest=await point(cell,await page.evaluate(()=>TOUCH_FINGER_LIFT_PX));
+  const step=(await cell.boundingBox()).width+2;
+  await send('touchStart',b);
+  await send('touchMove',{x:dest.x-step,y:dest.y});
+  assert.match(await hint.innerText(),/1\/2 munten/);
+  await send('touchMove',dest);
+  await shot('ready');
+  assert.match(await hint.innerText(),/✓ 2\/2 munten/);
+  assert.equal(await page.evaluate(()=>colorScoreBonuses.purple),0);
+  await send('touchEnd');
+  assert.equal(await page.evaluate(()=>colorScoreBonuses.purple),20);
+  assert.ok(await hint.isHidden());
+  if(width===1180) {
+    await page.locator('#undo-inline-btn').tap();
+    assert.equal(await page.evaluate(()=>colorScoreBonuses.purple),0);
+    await page.evaluate(()=>{
+      const card=currentHand[0];
+      card.bonusEchoVariant='replay';
+      const center=document.querySelector('[data-test-center]');
+      const zone=center.closest('.zone');
+      for(const dx of [0,1]) {
+        const c=getCell(zone,Number(center.dataset.x)+dx,Number(center.dataset.y));
+        c.classList.remove('gold-cell');
+        c.innerHTML='<span class="symbol red"></span>';
+      }
+      renderCurrentHand();
+    });
+    await page.waitForTimeout(500);
+    // A quick swipe with only one move must still commit the visible preview.
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[await point(card)]});
+    await send('touchMove',dest);
+    assert.match(await hint.innerText(),/✓ 2\/2 bonusvakjes/);
+    await send('touchEnd');
+    assert.equal(await page.evaluate(()=>currentHand.some(c=>c.isBonusEchoReplayCopy)),true);
+    assert.equal(await page.locator('.card-replay-copy .card-reward').count(),0);
+    await page.locator('#undo-inline-btn').tap();
+    await page.evaluate(()=>{
+      Object.assign(currentHand[0],{isBonusEcho:false,isBonusBoost:true});
+      renderCurrentHand();
+    });
+    await page.waitForTimeout(500);
+    await card.tap();
+    assert.match(await hint.innerText(),/2× bonus voor paars/);
+    await cards.nth(1).tap();
+    assert.match(await hint.innerText(),/Scoor met deze kaart/);
+    assert.ok(!await hint.evaluate(e=>e.classList.contains('ready')));
+    const wildcard=await page.evaluate(()=>{
+      const cells=[...document.querySelectorAll('#purple-grid .cell.gold-cell')].slice(0,2);
+      const played={isBonusEcho:true,bonusEchoVariant:'points',color:{name:'multikleur'}};
+      const result=applyBonusEchoOutcome(played,{cells});
+      return [result.pointsAwarded,result.colorKey];
+    });
+    assert.deepEqual(wildcard,[20,'purple']);
+  }
+  assert.deepEqual(errors,[]);
+  console.log('PASS hand legend, selection, coin progress and payout',width);
+  await page.close();
+}
 async function testTurnPad(width,height) {
   const {page,errors}=await open(width,height,true);
   await page.evaluate(()=>startLevel(1,{openingSeed:123}));
@@ -758,6 +874,7 @@ async function testTabletPlacement(width,height) {
   }
   for (const [w,h] of [[1024,768],[768,1024],[960,540],[600,960]]) await testTabletViews(w,h);
   for (const [w,h] of [[390,765],[768,1024],[1024,768],[844,390]]) await testTurnPad(w,h);
+  for (const [w,h] of [[1180,820],[768,1024],[390,765],[960,540]]) await testCardReward(w,h);
   await testRedCorner(390,765);
   await testRedCorner(768,1024);
   await testRedBonusRetry(390,680);

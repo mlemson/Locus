@@ -12121,9 +12121,9 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 
 	</style>
 	<link rel="stylesheet" href="responsive.css?v=20260914-final1">
-	<link rel="stylesheet" href="world-table.css?v=20270101-1">
+	<link rel="stylesheet" href="world-table.css?v=20270102-1">
 	<link rel="stylesheet" href="world4-citadel.css?v=20261220-1">
-	<script src="world-table.js?v=20270101-1"></script>
+	<script src="world-table.js?v=20270102-1"></script>
 	<script src="world4-citadel.js?v=20261220-1"></script>
 	<script src="world4-polish.js?v=20261220-1"></script>
 	<script>
@@ -12564,6 +12564,7 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 							<ul>
 								<li>Kies een kaart uit je hand en plaats hem in een passende zone.</li>
 								<li>Draai of spiegel de vorm voordat je plaatst.</li>
+								<li>Bij een speciale kaart zie je onder de vorm wat je moet doen en wat je verdient. Tik op de kaart voor uitleg boven het bord. Tijdens het slepen telt het spel de munten of bonusvakjes op een geldige plek.</li>
 								<li>Op de tablet maken je kaarten tijdens het slepen plaats voor grote actievakken. Sleep eerst richting het bord om de vakken te activeren.</li>
 								<li>Sleep op telefoon en tablet over de pijl om te draaien of over de driehoekjes om een kaart te spiegelen. Houd je vinger even op het rode kruis of laat daar los om te annuleren.</li>
 								<li>Na plaatsing verdwijnt de kaart uit je hand.</li>
@@ -21695,11 +21696,15 @@ function processDragPointerMove(ev) {
 		draggedBlock.style.opacity = '1';
 		return;
 	}
+	// Hit-test before writing the transform. A snapped piece only needs its
+	// cells painted, not another moving (invisible) layer under the finger.
+	if (tableDrag && window.LocusTable.dragPreview(cursorX, cursorY, touchOffsetY)) {
+		draggedBlock.style.opacity = '0';
+		return;
+	}
 	setElPos(draggedBlock, cursorX - offsetX, cursorY - offsetY - touchOffsetY);
-
 	if (tableDrag) {
-		// Show a snapped footprint instead of a second, finger-obscured piece.
-		draggedBlock.style.opacity = window.LocusTable.dragPreview(cursorX, cursorY, touchOffsetY) ? '0' : '1';
+		draggedBlock.style.opacity = '1';
 		return;
 	}
 	if (window.debugHoverPosition) {
@@ -23294,11 +23299,14 @@ function clearElPos(el) {
 	// ========================
 	// CAN PLACE
 	// ========================
-	function canPlace(zone, baseX, baseY, shape) {
+	function validPlacementCells(zone, baseX, baseY, shape) {
 	  const pendingCells = collectPlacementCells(zone, baseX, baseY, shape);
-	  // Optional cells (value 2) are allowed to be out-of-bounds or overlap active cells;
-	  // they must never block placing the required cells.
-	  return !!(pendingCells && pendingCells.length > 0 && passesPlacementRules(zone, pendingCells));
+	  // Keep the accepted optional cells for the live reward count.
+	  return pendingCells?.length && passesPlacementRules(zone, pendingCells) ? pendingCells : null;
+	}
+
+	function canPlace(zone, baseX, baseY, shape) {
+	  return !!validPlacementCells(zone, baseX, baseY, shape);
 	}
 
 	function passesPlacementRules(zone, pendingCells) {
@@ -23801,12 +23809,13 @@ const XL_6_SHAPES = BASE_SHAPES.xl6;
 
 	// Wereld 2 kaart upgrade: Bonus Echo (3 varianten)
 	const BONUS_ECHO_REQUIRED_BONUSES = 2;
+	const BONUS_ECHO_REQUIRED_COINS = 2;
 	const BONUS_ECHO_SCORE_BONUS = 20;
 	const BONUS_ECHO_CARD_COST_BONUS = 4;
 	const BONUS_ECHO_UPGRADE_COST = 5;
 	const BONUS_ECHO_BONUS_REWARD = 2;
 	const BONUS_ECHO_VARIANTS = [
-		{ key: 'points', tag: 'L2', sub: 'POINTS', desc: 'Plaats op 2 coins voor +20 punten in deze kleur.' },
+		{ key: 'points', tag: 'L2', sub: 'POINTS', desc: `Bedek ${BONUS_ECHO_REQUIRED_COINS} munten voor +${BONUS_ECHO_SCORE_BONUS} punten in deze kleur.` },
 		{ key: 'bonus', tag: 'L2', sub: 'BONUS', desc: 'Scoor punten met deze kaart voor +2 willekeurige bonussen.' },
 		{ key: 'replay', tag: 'L2', sub: 'REPLAY', desc: 'Plaats op 2 bonussen om deze kaart dubbel te mogen spelen.' }
 	];
@@ -26014,6 +26023,7 @@ function getCollectedCoinCount(scores) {
 
 	if (inlineLabel) {
 		card.append(metaTrigger, meta, label);
+		if (isBonusEchoCard || isBonusBoostCard) window.LocusTable?.addCardReward(card);
 		attachCardMetaHover(card, [metaTrigger]);
 	}
 
@@ -26131,7 +26141,7 @@ function getCollectedCoinCount(scores) {
 				if (typeof onSelect === 'function') {
 					onSelect(cardData, card);
 				} else {
-					selectCard(card, card.cardShape, card.cardColor, { clientX: lastX, clientY: lastY, pointerId, pointerType: event.pointerType, forceDrag: true });
+					selectCard(card, card.cardShape, card.cardColor, { clientX: lastX, clientY: lastY, startX, startY, pointerId, pointerType: event.pointerType, forceDrag: true });
 				}
 				suppressCardSelectUntil = Date.now() + 400;
 				try { card.setPointerCapture(pointerId); } catch {}
@@ -26227,7 +26237,7 @@ function getCollectedCoinCount(scores) {
 			if (typeof onSelect === 'function') {
 				onSelect(cardData, card);
 			} else {
-				selectCard(card, card.cardShape, card.cardColor, { clientX: lastX, clientY: lastY, pointerId, pointerType: event.pointerType, forceDrag: true });
+				selectCard(card, card.cardShape, card.cardColor, { clientX: lastX, clientY: lastY, startX, startY, pointerId, pointerType: event.pointerType, forceDrag: true });
 			}
 			suppressCardSelectUntil = Date.now() + 400;
 			try {
@@ -26275,7 +26285,7 @@ function getCollectedCoinCount(scores) {
 	  card.addEventListener('click', event => {
 		event.stopPropagation();
 		const isMobileLayout = isMobileViewport();
-		const wantsEchoInfo = isMobileLayout && card.classList.contains('card-bonus-echo');
+		const wantsEchoInfo = isMobileLayout && !card.closest('#table-app') && card.classList.contains('card-bonus-echo');
 		const clickedMeta = !!event.target.closest('.card-meta, .card-meta-trigger');
 		if (wantsEchoInfo && clickedMeta) {
 			event.preventDefault();
@@ -26701,12 +26711,14 @@ function getCollectedCoinCount(scores) {
 		}
 		const variant = playedCard.bonusEchoVariant || 'replay';
 		const bonusClaims = Array.isArray(placementResult?.bonuses) ? placementResult.bonuses.filter(Boolean) : [];
-		const colorKey = getBonusKeyFromColorName(playedCard?.color?.name);
+		// A wildcard earns its color points in the zone where it lands.
+		const colorKey = getBonusKeyFromColorName(playedCard.color?.name === 'multikleur'
+			? placementResult?.cells?.[0]?.closest('.zone')?.dataset.color : playedCard.color?.name);
 		const meetsBonusRequirement = bonusClaims.length >= BONUS_ECHO_REQUIRED_BONUSES;
 		const coinsClaimed = Array.isArray(placementResult?.cells)
 			? placementResult.cells.filter(cell => cell && cell.classList && cell.classList.contains('gold-cell')).length
 			: 0;
-		const meetsCoinRequirement = coinsClaimed >= 2;
+		const meetsCoinRequirement = coinsClaimed >= BONUS_ECHO_REQUIRED_COINS;
 		const scoreDelta = Number(placementResult?.scoreDelta || 0) || 0;
 		const scoredPoints = scoreDelta > 0;
 		let pointsAwarded = 0;
@@ -31663,13 +31675,17 @@ function isWorld4CardAllowed(cardData) {
 	lastZone = null;
 	lastBaseX = lastBaseY = null;
 	if (forceDrag) {
+		// A fast swipe can deliver just one move. Measure from the actual
+		// pickup even though the block is rendered at the latest touch.
+		const tableTouch = usesTablePlacement(options);
+		const pickup = tableTouch && Number.isFinite(options.startX) && Number.isFinite(options.startY);
 		beginPointerDrag({
-			clientX: hasPointerPos ? options.clientX : (rect.left + rect.width / 2),
-			clientY: hasPointerPos ? options.clientY : (rect.top + rect.height / 2),
+			clientX: pickup ? options.startX : hasPointerPos ? options.clientX : (rect.left + rect.width / 2),
+			clientY: pickup ? options.startY : hasPointerPos ? options.clientY : (rect.top + rect.height / 2),
 			pointerId: options.pointerId || null
 		});
 		startGlobalDragVisuals();
-		if (document.body.classList.contains('table-tablet') && usesTablePlacement(options)) {
+		if (tableTouch && document.body.classList.contains('table-tablet')) {
 			window.LocusTable.trackDragPads(dragStartClientX, dragStartClientY);
 		}
 	}

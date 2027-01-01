@@ -30,6 +30,13 @@ in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
   stippellijn betekent dat de vorm daar niet past. De zet telt meteen bij
   loslaten op een geldige plek. Bij een hoekvorm mag het lege midden
   boven een gat in het raster vallen. [Bekijk de rode hoek in level 1.8](docs/rode-hoek.png)
+- Bij [speciale kaarten](docs/kaartbeloning.png) zie je onder de vorm de
+  voorwaarde en de beloning. Tik op de kaart of begin te slepen voor uitleg
+  op de plaats van het leveldoel. Je kunt de kaart ook aan de tekst oppakken.
+  Op een geldige plek telt de [voorvertoning](docs/kaartbeloning-slepen.png)
+  de munten of bonusvakjes onder je blokje. Een groen vinkje betekent dat je
+  de beloning krijgt bij loslaten. Een kaart die punten moet scoren geeft de
+  bonussen pas als de plaatsing je score verhoogt.
 - **Tijdens het slepen** verschijnen op de [telefoon](docs/draaivak.png) en
   tablet vakken voor spiegelen, draaien en annuleren.
   Op de tablet nemen die vakken de plek van je kaarten in, [rechts als je de

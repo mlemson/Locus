@@ -1425,3 +1425,51 @@ body.table-ui:has(#table-drag-pads[data-active]) #drag-overlay .draggable {
   filter:drop-shadow(0 4px 5px #0b193e55);
   & .preview-cell-wrap > div { outline:1px solid #ffffffeb; box-shadow:inset 0 2px #ffffff50,inset 0 -3px #16234933 !important; }
 }
+
+/* A footprint moves every frame. Avoid animating the old cells behind it. */
+body:is(.table-tablet,.table-phone).is-pointer-dragging #table-app .table-zone-frame .cell {
+  transition:none !important;
+}
+
+/* Read the effect without covering the shape or intercepting a pickup. */
+.card-reward { display:none; }
+body.table-ui #table-app#table-app #card-options .card-option[data-legend] {
+  --band:40px;
+  & > .card-pattern {
+    position:absolute !important; inset:3px 4px calc(var(--band) + 3px) !important;
+    width:auto !important; height:auto !important; min-height:0 !important;
+    max-height:none !important; max-width:none !important; padding:0 !important;
+    align-content:center !important;
+  }
+  & > :is(.card-meta-trigger,.card-meta,.card-label,.card-echo-tooltip) { display:none !important; }
+  & > .card-reward {
+    display:flex; flex-direction:column; justify-content:center; align-items:center;
+    position:absolute; inset:auto 0 0; height:var(--band); border-radius:0 0 10px 10px;
+    background:#091625a8; border-top:1px solid #cfe7ff24; color:#d5e6f4;
+    font:600 12px/1.3 system-ui,sans-serif; white-space:nowrap; pointer-events:none;
+  }
+  & .reward-prize { color:#ffe19b; font-weight:750; font-size:13px; }
+  & :is(.reward-short,.reward-tiny) { display:none; }
+  &:not([data-legend=full]) {
+    --band:20px;
+    & :is(.reward-goal,.reward-prize) { display:none; }
+    & .card-reward { color:#ffe19b; font:750 11px/1 system-ui,sans-serif; }
+  }
+  &[data-legend=compact] .reward-short { display:block; }
+  &[data-legend=tiny] {
+    --band:15px;
+    & .reward-tiny { display:block; }
+  }
+}
+body.table-ui #table-objective {
+  position:relative;
+  &:has(> #table-reward:not([hidden])) > :not(#table-reward) { visibility:hidden; }
+}
+#table-reward:not([hidden]) {
+  position:absolute; inset:0; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:1px; text-align:center;
+  font:600 13px/1.15 system-ui,sans-serif; color:#d6e8fa;
+  pointer-events:none; font-variant-numeric:tabular-nums;
+  & strong { font-size:14px; color:#ffe19b; }
+  &.ready, &.ready strong { color:#86efbf; }
+}
