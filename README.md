@@ -142,8 +142,11 @@ De automatische controle omvat zestien combinaties van venster en invoer (320×5
 paneelgrenzen en overlap, primaire knoppen van minimaal 44 px, touchselectie,
 rotatie, spiegelen, kleurvalidatie, pan zonder plaatsing, randindicatoren,
 oriëntatiewissels, plaatsing en Undo, schone editor-export, wereldvarianten,
-save/load, klassieke weergave en muispan. In wereld 1–3 begint een opgeslagen level bij herladen opnieuw met hetzelfde
-doel, dezelfde bordindeling en dezelfde openingshand bij gelijk deck. Oude saves krijgen bij de eerste keer laden een startwaarde. De Citadel hervat de opgeslagen beurt.
+save/load, klassieke weergave en muispan. In wereld 1–4 begint het huidige level bij herladen
+opnieuw met hetzelfde doel, dezelfde bordindeling en dezelfde openingshand bij gelijk deck.
+Je behoudt je deck, upgrades, munten en eerder verdiende sterren. De zetten en bonussen
+van de lopende poging vervallen. Oudere opgeslagen spellen krijgen bij de eerste keer
+laden een vaste startwaarde.
 
 Chromium met touch-emulatie is automatisch getest. De overige browsers en echte
 apparaten uit `TEST_MATRIX.md` blijven handmatige controles; de volledige matrix

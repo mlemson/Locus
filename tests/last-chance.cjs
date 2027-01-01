@@ -188,7 +188,6 @@ const {chromium} = require('playwright');
           for(let i=0;i<8;i++) addCoin();
           saveGameState();
         });
-        await page.reload();
         const citadel = await page.evaluate(()=>{
           const card = getLastChanceCards().find(c=>c.color.name==='groen');
           if (!card || !offerLastChance()) return false;
@@ -203,9 +202,12 @@ const {chromium} = require('playwright');
         assert.ok(citadel);
         const ended = await state();
         await page.reload();
-        assert.deepEqual(await state(),ended);
+        const restarted = await state();
+        assert.equal(restarted.coins,ended.coins,'restarting does not refund the paid move');
+        assert.equal(restarted.used,false);
+        assert.ok(restarted.hand.length>0 && restarted.pile.length===0);
         assert.equal(await page.evaluate(()=>getLastChanceCards().length),0);
-        console.log('PASS Citadel reload before and after the paid placement');
+        console.log('PASS Citadel paid placement and fresh hand after reload');
       }
       await page.close();
     }

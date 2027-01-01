@@ -12124,7 +12124,7 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 	<link rel="stylesheet" href="world-table.css?v=20270104-1">
 	<link rel="stylesheet" href="world4-citadel.css?v=20270105-1">
 	<script src="world-table.js?v=20270104-1"></script>
-	<script src="world4-citadel.js?v=20270105-1"></script>
+	<script src="world4-citadel.js?v=20270105-2"></script>
 	<script src="world4-polish.js?v=20261220-1"></script>
 	<script>
     // Simple menu toggle: toggles .open on #controls and .active on #menu-toggle
@@ -24141,7 +24141,6 @@ const XL_6_SHAPES = BASE_SHAPES.xl6;
 	let isLoadingGame = false;
 	let savedDeckState = null;
 	let levelOpening = null;
-	let resumedTurn = null;
 
 	// Battery saver toggle: flip to false to disable the low-power tweaks below.
 	// Use var to avoid temporal dead zone when referenced earlier in the file.
@@ -25855,7 +25854,6 @@ function getCollectedCoinCount(scores) {
 	}
 
 	function resetTurnCardFlags() {
-		resumedTurn = null;
 		goldenCardPlayedThisTurn = false;
 		nonGoldenCardPlayedThisTurn = false;
 	}
@@ -25881,8 +25879,7 @@ function getCollectedCoinCount(scores) {
 	}
 
 	function recomputeTurnCardFlags() {
-		goldenCardPlayedThisTurn = !!resumedTurn?.golden;
-		nonGoldenCardPlayedThisTurn = !!resumedTurn?.normal;
+		resetTurnCardFlags();
 		for (const entry of cardPlacementHistory) {
 			if (!entry || entry.isBonusPlacement) continue;
 			if (entry.wasGolden) goldenCardPlayedThisTurn = true;
@@ -28199,7 +28196,7 @@ function resetWorldLayoutStyles() {
 	}
 
 	function applyWorld4YellowGeneration(subLevel = 1) {
-		const yellowShape = getWorld4YellowShape(subLevel, window.__world4GenerationVersion || 2);
+		const yellowShape = getWorld4YellowShape(subLevel);
 		if (!yellowShape) return;
 		const yellowRows = yellowShape.pattern.length;
 		const yellowCols = Math.max(...yellowShape.pattern.map((len, i) => (Number(len) || 0) + (Number(yellowShape.offsets[i]) || 0)));
@@ -28366,7 +28363,7 @@ function resetWorldLayoutStyles() {
 	}
 
 	function applyWorld4BlueGeneration(subLevel = 1) {
-		const b=buildWorld4BlueRiver(subLevel, window.__world4GenerationVersion || 2);
+		const b=buildWorld4BlueRiver(subLevel);
 		window.blueGridConfig={ world4:true, generationName:b.name, rows:b.rows, cols:b.cols };
 		withWorld4Seed(0x4310 + subLevel * 179, () => createGrid('blue-grid', b.rows, b.cols, {
 			boldBottom:true, goldCells:true, symbols:true,
@@ -30279,7 +30276,7 @@ function resetWorldLayoutStyles() {
 	  lastChanceUsed = false;
 	  lastChanceCard = null;
 	  lastChanceDialog.close();
-	  const normalOpening = level > 0 && level <= 30 && !isLoadingGame && !opts.preserveLoadedCustomMeta;
+	  const normalOpening = level > 0 && level <= 40 && !isLoadingGame && !opts.preserveLoadedCustomMeta;
 	  const seed = normalOpening ? (opts.openingSeed || Math.floor(Math.random() * 4294967296) || 1) : null;
 	  levelOpening = seed ? { level, seed } : null;
 	  const generate = (stream, callback) => seed ? withWorld4Seed(seed ^ stream, callback) : callback();
@@ -30306,10 +30303,7 @@ function resetWorldLayoutStyles() {
 	  lastRoundFailureReason = null;
 	  const { world: levelWorld } = getWorldAndSubLevel(currentLevel);
 	  const world4Active = Number(levelWorld) === 4;
-	  // Existing saved coordinates must be reconstructed with their original generator.
-	  if (world4Active) window.__world4GenerationVersion = isLoadingGame && window.__pendingWorld4State
-		? (Number(window.__pendingWorld4State.generationVersion) || 1) : 2;
-	  // World 4 campaign runtime is level-scoped. Never reset it while reconstructing a saved run.
+	  // Every campaign opening, including a reload, starts with fresh gates and star counters.
 	  if (world4Active && !isLoadingGame) {
 		try { window.LocusWorld4?.resetRuntime?.(level); } catch (_) {}
 	  }
@@ -30389,17 +30383,6 @@ function resetWorldLayoutStyles() {
 	  if (!isLoadingGame && !opts.preserveLoadedCustomMeta) {
 		grantAllColorObjectiveBonuses(getObjectiveById(currentObjectiveId));
 	  }
-	  // During a World 4 resume the deterministic board starts from its configured palette.
-	  // Reapply the saved discovered palette before restoring/filtering the saved deck.
-	  if (world4Active && isLoadingGame) {
-		try {
-		  const pendingW4 = window.__pendingWorld4State || null;
-		  if (pendingW4 && Array.isArray(pendingW4.allowedColors) && pendingW4.allowedColors.length) {
-			setWorld4AllowedColors(pendingW4.allowedColors);
-			window.LocusWorld4?.applyZoneVisibility?.(pendingW4.allowedColors);
-		  }
-		} catch (_) {}
-	  }
 	  // World 2: place a single bonus-upgrade shop event on the board.
 	  decorate(2, placeBonusUpgradeFieldEvent_World2);
 	  
@@ -30438,7 +30421,7 @@ function resetWorldLayoutStyles() {
 			const allowed = window.scenarioAllowedColors;
 			drawPile = (drawPile || []).filter(c => c && (allowed.includes((c.color && c.color.name) || '') || (c.color && c.color.name) === 'multikleur'));
 		}
-		// World 4 resume: saved draw pile already represents the discovered palette; only guard against stale disallowed cards.
+		// Respect palette restrictions on custom boards.
 		if (world4Active && Array.isArray(world4AllowedColors) && world4AllowedColors.length) {
 			drawPile = (drawPile || []).filter(card => isWorld4CardAllowed(card));
 		}
@@ -30450,8 +30433,6 @@ function resetWorldLayoutStyles() {
 		if (currentLevel === 0) {
 			const introBlueprints = ownedDeckBlueprints && ownedDeckBlueprints.length ? ownedDeckBlueprints : buildIntroTutorialDeckBlueprint();
 			drawPile = introBlueprints.map(bp => instantiateBlueprint(bp));
-		} else if (world4Active && Number(level) === 31 && opts.demoDeck) {
-			drawPile = ownedDeckBlueprints.map(bp => instantiateBlueprint(bp));
 		} else {
 			drawPile = generate(4, () => shuffleArray(ownedDeckBlueprints.map(bp => instantiateBlueprint(bp))));
 		}
@@ -30479,15 +30460,11 @@ function resetWorldLayoutStyles() {
 	  updateDeckPreview();
 	  updateTurnCounterDisplay();
 	  
-	  // Als we een restore hebben gedaan, render de bestaande hand
-	  // Anders, trek nieuwe kaarten
-	  if (isLoadingGame && savedDeckState && (currentHand.length > 0 || savedDeckState.resumeCitadel)) {
-		renderCurrentHand();
-	  } else {
-		renderCurrentHand();
+	  renderCurrentHand();
+	  if (!(isLoadingGame && savedDeckState && currentHand.length > 0)) {
 		generate(5, drawNextHand);
 	  }
-	  
+
 	  updateDeckPreview();
 	  
 	  // Auto-save na het starten van een level (behalve tijdens laden)
@@ -30549,12 +30526,6 @@ function resetWorldLayoutStyles() {
 		  // Explicit run mode so loaders can distinguish normal vs custom/scenario sessions.
 		  runMode: isCustomBoardSession ? 'custom' : 'normal',
 		  levelOpening: !isCustomBoardSession && levelOpening?.level === currentLevel ? levelOpening : null,
-		  lastChanceUsed,
-		  turnFlags: { golden:goldenCardPlayedThisTurn, normal:nonGoldenCardPlayedThisTurn },
-		  activeBoosts: [...bonusBoostActiveColors],
-		  totalBonusesCollected, coinsCollectedThisLevel, bonusCoinMilestones, coinsAwardedFromScore,
-		  freePlacementsRemaining,
-		  purchasedPlacement: !!window.hasPurchasedPlacement,
 		  currentLevel: currentLevel,
 		  world3RedStage: Number(world3RedStage) === 2 ? 2 : 1,
 		  customBoard: isCustomBoardSession,
@@ -30590,9 +30561,7 @@ function resetWorldLayoutStyles() {
 		  currentObjectiveId: currentObjectiveId,
 		  completedObjectives: [...completedObjectives],
 		  completedObjectiveIds: Array.from(completedObjectiveIds || []),
-		  // World 4 campaign state (phases, discovered areas, gates, stars/challenge stats, reserved cards).
-		  world4State: (() => { try { return window.LocusWorld4?.getSaveState?.() || null; } catch (_) { return null; } })(),
-		  
+
 		  // Deck
 		  ownedDeckBlueprints: ownedDeckBlueprints.map(bp => ({
 			blueprintId: bp.blueprintId,
@@ -30841,7 +30810,6 @@ function isWorld4CardAllowed(cardData) {
 		  return false;
 		}
 		const savedBonusEchoState = gameState.bonusEchoState ? { ...gameState.bonusEchoState } : null;
-		const savedWorld4State = gameState.world4State || null;
 		const savedPreLevelStarterPicksDone = (typeof gameState.preLevelStarterPicksDone === 'boolean') ? gameState.preLevelStarterPicksDone : null;
 		const savedStarterPicksDoneByWorld = (gameState && gameState.starterPicksDoneByWorld && typeof gameState.starterPicksDoneByWorld === 'object')
 			? gameState.starterPicksDoneByWorld
@@ -31048,7 +31016,7 @@ function isWorld4CardAllowed(cardData) {
 		
 		// New cards must never reuse IDs from a previous browser session.
 		const savedCards = [gameState.currentHand, gameState.drawPile, gameState.discardPile,
-			savedWorld4State?.reserve, gameState.ownedDeckBlueprints].flat();
+			gameState.world4State?.reserve, gameState.ownedDeckBlueprints].flat();
 		for (const savedCard of savedCards) {
 			const bp = /^bp-(\d+)$/.exec(savedCard?.blueprintId);
 			const instance = /^card-(\d+)$/.exec(savedCard?.id);
@@ -31140,21 +31108,19 @@ function isWorld4CardAllowed(cardData) {
 		  };
 		}
 		
-		const isWorld4Resume = !!(!isCustomBoardSave && currentLevel >= 31 && currentLevel <= 40 && savedWorld4State && Number(savedWorld4State.level) === Number(currentLevel));
-		const resumeDeckState = !!isCustomBoardSave || isWorld4Resume;
-		try { window.__pendingWorld4State = isWorld4Resume ? savedWorld4State : null; } catch (_) {}
-		if (resumeDeckState) {
+		// Only custom boards resume a hand. Ignore mid-level snapshots from older
+		// Citadel saves and rebuild from the owned deck and opening seed instead.
+		if (isCustomBoardSave) {
 			// Prepareer saved deck state voor gebruik in startLevel
 			savedDeckState = {
 			  drawPile: gameState.drawPile ? gameState.drawPile.map(restoreCardInstance) : [],
 			  discardPile: gameState.discardPile ? gameState.discardPile.map(restoreCardInstance) : [],
 			  currentHand: gameState.currentHand ? gameState.currentHand.map(restoreCardInstance) : [],
-			  resumeCitadel: isWorld4Resume,
 			  turnCount: gameState.turnCount || 0
 			};
 			
 			// Als alle kaarten in discard zitten (einde van een ronde), herstel ze naar draw pile
-			if (!isWorld4Resume && savedDeckState.drawPile.length === 0 && savedDeckState.currentHand.length === 0 && savedDeckState.discardPile.length > 0) {
+			if (savedDeckState.drawPile.length === 0 && savedDeckState.currentHand.length === 0 && savedDeckState.discardPile.length > 0) {
 			  savedDeckState.drawPile = shuffleArray(savedDeckState.discardPile);
 			  savedDeckState.discardPile = [];
 			}
@@ -31165,13 +31131,13 @@ function isWorld4CardAllowed(cardData) {
 		
 		// Reconstruct the loaded level. Normal runs intentionally keep the existing
 		// clean-level rebuild behaviour, but level-start rewards must never fire on refresh.
-		isLoadingGame = resumeDeckState;
+		isLoadingGame = isCustomBoardSave;
 		const opening = gameState.levelOpening;
 		startLevel(currentLevel, {
 			openingSeed: opening?.level === currentLevel && Number.isInteger(opening.seed) ? opening.seed : null,
 			openingObjective: gameState.currentObjectiveId,
 			preserveLoadedCustomMeta: isCustomBoardSave,
-			preserveLoadedObjectives: resumeDeckState,
+			preserveLoadedObjectives: isCustomBoardSave,
 			suppressLevelStartRewards: true
 		});
 		// Only restore the board snapshot for editor/scenario saves.
@@ -31215,33 +31181,7 @@ function isWorld4CardAllowed(cardData) {
 				}
 			} catch (e) { console.error('Failed to restore custom board after startLevel', e); }
 		}
-		if (isWorld4Resume) {
-			try {
-				totalBonusesCollected = Number(gameState.totalBonusesCollected) || 0;
-				coinsCollectedThisLevel = Number(gameState.coinsCollectedThisLevel) || 0;
-				bonusCoinMilestones = Number(gameState.bonusCoinMilestones) || 0;
-				coinsAwardedFromScore = Number(gameState.coinsAwardedFromScore) || 0;
-				window.LocusWorld4?.restoreSaveState?.(savedWorld4State);
-				// Old saves can contain invisible charges for locked zones.
-				const activeKeys = getActiveBonusKeys();
-				for (const key of BONUS_ORDER) {
-					bonusInventory[key] = activeKeys.includes(key) ? Math.max(0, Number(gameState.bonusInventory?.[key]) || 0) : 0;
-				}
-				if (Array.isArray(gameState.activeBoosts)) bonusBoostActiveColors = new Set(gameState.activeBoosts);
-				freePlacementsRemaining = Math.max(0, Number(gameState.freePlacementsRemaining) || 0);
-				window.hasPurchasedPlacement = !!gameState.purchasedPlacement;
-				updateBonusInventoryUI();
-				updateBuyPlacementButton();
-				lastChanceUsed = !!gameState.lastChanceUsed;
-				resumedTurn = gameState.turnFlags || null;
-				cardsPlayedThisTurn = Math.max(0, Number(gameState.cardsPlayedThisTurn) || 0);
-				recomputeTurnCardFlags();
-				applyTurnCardLocks();
-				updateDrawButtonState();
-			} catch (e) { console.error('Failed to restore World 4 campaign state', e); }
-		}
-		try { window.__pendingWorld4State = null; } catch (_) {}
-		if (savedBonusEchoState && resumeDeckState) {
+		if (savedBonusEchoState && isCustomBoardSave) {
 			try {
 				colorScoreBonuses = { ...colorScoreBonuses, ...(savedBonusEchoState.colorScoreBonuses || {}) };
 				bonusEchoExtraTurns = Number(savedBonusEchoState.bonusEchoExtraTurns || 0);

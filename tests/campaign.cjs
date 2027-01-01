@@ -80,7 +80,7 @@ const {chromium} = require('playwright');
         [c.dataset.zoneId,c.dataset.x,c.dataset.y,c.classList.contains('gold-cell'),c.classList.contains('bold-cell'),
           c.classList.contains('active'),c.classList.contains('portal-cell'),c.classList.contains('end-cell'),c.querySelector('.symbol')?.className].join('/'))
     }));
-    for (const level of [1,12,22]) {
+    for (const level of [1,12,22,32]) {
       await page.evaluate(n => {
         starterPicksDoneByWorld = {1:true,2:true,3:true,4:true};
         portalsActive = n >= 11;
@@ -94,7 +94,7 @@ const {chromium} = require('playwright');
       const after = await snapshot();
       for (const key of Object.keys(before)) assert.deepEqual(after[key],before[key], 'reload ' + level + ' ' + key);
     }
-    console.log('PASS reload across three worlds, objectives, cards, coins and maps');
+    console.log('PASS reload across four worlds, objectives, cards, coins and maps');
 
     // Level 3.9 used to roll a second objective requiring 75% board coverage.
     const goal = 'level-29-penultimate';
@@ -180,8 +180,9 @@ const {chromium} = require('playwright');
     });
     for (const [name,val] of Object.entries(checks)) assert.equal(val,true,name);
     console.log('PASS optional cells, Undo, free blocks, upgrades, Citadel opening');
+    await page.evaluate(() => startLevel(31,{demoDeck:true}));
+    const citadelOpening = await snapshot();
     await page.evaluate(() => {
-      startLevel(31);
       const card = currentHand.find(c => c.color.name === 'groen');
       const zone = document.querySelector('#green-zone');
       const start = zone.querySelector('.w4-green-start');
@@ -192,16 +193,42 @@ const {chromium} = require('playwright');
       finalizeCardPlacement(result,coins);
       freePlacementsRemaining = 1;
       bonusInventory.green = 3;
-      bonusInventory.red = 2; // legacy save with an inactive colour
+      LocusWorld4.onBonusUsed('green');
+      openWorld4Door(LocusWorld4.getLevelConfig().doors[0].id);
       saveGameState();
     });
-    const resume = await snapshot();
-    for (let attempt=1; attempt<=3; attempt++) {
+    const balance = await page.evaluate(()=>getSpendableCoinCount());
+    for (let attempt=1; attempt<=2; attempt++) {
       await page.reload();
       const restored = await snapshot();
-      for (const key of Object.keys(resume)) assert.deepEqual(restored[key],resume[key],'Citadel reload ' + attempt + ' ' + key);
+      assert.deepEqual(restored,{...citadelOpening,coins:balance},'clean Citadel opening on reload '+attempt);
+      assert.deepEqual(await page.evaluate(()=>[turnCount,nonGoldenCardPlayedThisTurn,cardsPlayedThisTurn,
+        getRemainingBonusCharges(),LocusWorld4.getRuntime().stats.bonusesUsed,countWorld4OpenDoors(),
+        ownedDeckBlueprints.length,LocusWorld4.getRuntime().lockedCardReserve.length,
+        UPGRADES.coinMaster.purchased]),[1,false,0,0,0,0,40,12,true]);
     }
-    assert.deepEqual(await page.evaluate(() => [nonGoldenCardPlayedThisTurn,cardsPlayedThisTurn,freePlacementsRemaining,bonusInventory.green,bonusInventory.red]),[true,1,1,3,0]);
+    // Old World 4 saves could resume with a spent deck, open gates and a missed cell limit.
+    await page.evaluate(() => {
+      startLevel(32);
+      const old = JSON.parse(localStorage.locusGameSave);
+      delete old.levelOpening;
+      old.currentHand = old.drawPile = [];
+      old.turnCount = 12;
+      old.bonusInventory.green = 4;
+      old.world4State = {level:32,allowedColors:['geel','groen','blauw','rood'],
+        openDoors:['w4:32:gate:blue'],activeCells:[...document.querySelectorAll('#green-grid .cell:not(.void-cell)')]
+          .slice(0,44).map(c=>({gridId:'green-grid',x:c.dataset.x,y:c.dataset.y}))};
+      localStorage.locusGameSave = JSON.stringify(old);
+    });
+    await page.reload();
+    const upgraded = await snapshot();
+    assert.equal(upgraded.level,32);
+    assert.ok(upgraded.hand.length>0 && upgraded.pile.length>0);
+    assert.deepEqual(await page.evaluate(()=>[turnCount,LocusWorld4.activeCellCount(),getRemainingBonusCharges(),
+      countWorld4OpenDoors(),getActiveBonusKeys(),LocusWorld4.getStarResults()[2].state]),
+      [1,0,0,0,['yellow','green','blue'],'on-track']);
+    await page.reload();
+    assert.deepEqual(await snapshot(),upgraded,'old saves keep the new opening on subsequent reloads');
     const end = await page.evaluate(() => {
       startLevel(1);
       drawPile = [];
@@ -221,6 +248,6 @@ const {chromium} = require('playwright');
     });
     assert.deepEqual(end,{lastHand:true,finale:true});
     assert.deepEqual(errors,[]);
-    console.log('PASS Citadel save, turn limit and remaining bonus');
+    console.log('PASS Citadel fresh attempt, permanent rewards and legacy saves');
   } finally { await browser.close(); }
 })().catch(err => {console.error(err); process.exitCode = 1;});

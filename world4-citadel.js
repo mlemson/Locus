@@ -941,57 +941,6 @@
     try { return document.querySelector(`.cell.door-cell[data-door-id="${cssEscape(id)}"]`); } catch (_) { return [...document.querySelectorAll('.cell.door-cell')].find(c => c.dataset.doorId === id) || null; }
   }
 
-  function getSaveState() {
-    if (!isWorld4()) return null;
-    const activeCells = [...document.querySelectorAll('#yellow-zone .cell.active:not(.void-cell),#green-zone .cell.active:not(.void-cell),#blue-zone .cell.active:not(.void-cell),#purple-zone .cell.active:not(.void-cell),#red-zone .cell.active:not(.void-cell)')].map(cell => ({
-      gridId:containerIdForCell(cell), x:cell.dataset.x, y:cell.dataset.y,
-      activationSequence:cell.dataset.activationSequence || null, placementId:cell.dataset.placementId || null
-    }));
-    const gates = captureBoardGateState();
-    return {
-      version:1, generationVersion:window.__world4GenerationVersion || 2, level:currentLevelNumber(), activeCells,
-      runtime:{ phase:runtime.phase, stats:clone(runtime.stats), lastScores:clone(runtime.lastScores) },
-      allowedColors:gates?.allowedColors || allowedColors(), unlockedColors:gates?.unlockedColors || [],
-      openDoors:(gates?.doorState || []).filter(d => d.open).map(d => d.id),
-      reserve:clone(runtime.lockedCardReserve || [])
-    };
-  }
-
-  function restoreSaveState(state) {
-    if (!state || !isWorld4() || Number(state.level) !== currentLevelNumber()) return false;
-    runtime.restoring = true;
-    try {
-      runtime.phase = Number(state.runtime?.phase || 0);
-      runtime.stats = clone(state.runtime?.stats || freshStats());
-      runtime.lastScores = clone(state.runtime?.lastScores || null);
-      runtime.lockedCardReserve = clone(state.reserve || []);
-      if (typeof setWorld4AllowedColors === 'function') setWorld4AllowedColors(state.allowedColors || getLevelConfig()?.startColors || []);
-      if (typeof setWorld4UnlockedColors === 'function') setWorld4UnlockedColors(state.unlockedColors || []);
-      applyZoneVisibility(state.allowedColors || []);
-
-      (state.activeCells || []).forEach(s => {
-        const cell = findSavedCell(s.gridId, s.x, s.y);
-        if (!cell) return;
-        cell.classList.add('active');
-        if (s.activationSequence != null) cell.dataset.activationSequence = String(s.activationSequence);
-        if (s.placementId) cell.dataset.placementId = String(s.placementId);
-      });
-      // Mark used keys and reopen doors after board has been rebuilt deterministically.
-      const unlocked = new Set(state.unlockedColors || []);
-      document.querySelectorAll('.cell.key-cell[data-key-color]').forEach(cell => {
-        const used = unlocked.has(String(cell.dataset.keyColor || '').toLowerCase());
-        cell.dataset.keyConsumed = used ? 'true' : 'false';
-        if (used) cell.querySelector('.key-symbol')?.remove();
-      });
-      (state.openDoors || []).forEach(id => { try { openWorld4Door(id); } catch (_) {} });
-      updateCoreLockState(); recalcPhase();
-      try { if (typeof updateScore === 'function') updateScore(); } catch (_) {}
-      renderHud(runtime.lastScores || getScoresFallback());
-      try { updateDeckPreview?.(); renderCurrentHand?.(); } catch (_) {}
-      return true;
-    } finally { runtime.restoring = false; }
-  }
-
   function buildRoundStarsHTML(success, scores = runtime.lastScores || getScoresFallback()) {
     if (!isWorld4()) return '';
     const cfg = getLevelConfig();
@@ -1022,7 +971,7 @@
     afterBoardBuilt, onKeyActivated, onDoorOpened, onCardPlayed, onBonusUsed, onScoreUpdated,
     isCellBlocked, capturePrePlacementState:captureBoardGateState, restorePrePlacementState:restoreGateState,
     partitionDeckForAllowedColors, setLockedCardReserve, releaseCardsForColor, revealColor, applyZoneVisibility,
-    getSaveState, restoreSaveState, cleanup, renderHud, activeCellCount, ruinComplete, coreComplete
+    cleanup, renderHud, activeCellCount, ruinComplete, coreComplete
   };
 })();
 
