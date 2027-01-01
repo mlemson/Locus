@@ -1355,7 +1355,7 @@ body.game-ui-v5 .objective-toast.start-bonus {
 
 /* Drag actions replace the controls without changing the board geometry. */
 #table-drag-pads[hidden], #table-drag-pads > [hidden] { display:none !important; }
-body.table-ui #table-app#table-app #card-action-buttons:has(> #table-drag-pads:not([hidden])) {
+body.table-ui #table-app#table-app :is(#card-controls,#card-action-buttons):has(> #table-drag-pads:not([hidden])) {
   position:relative !important;
   & > :not(#table-drag-pads) { opacity:0 !important; pointer-events:none !important; }
 }
@@ -1399,13 +1399,28 @@ body.table-ui #table-app#table-app #card-action-buttons:has(> #table-drag-pads:n
 @container (width < 210px) {
   #table-drag-pads > div span { display:none; }
 }
-@media (orientation:portrait) {
-  body.table-tablet #table-drag-pads:not([hidden]) { top:14px; }
+/* Let the hand keep its size and pointer capture while the targets cover it. */
+body.table-tablet #table-drag-pads:not([hidden]) {
+  gap:8px;
+  & > div {
+    flex-direction:column; gap:7px; border-width:2px; border-radius:14px;
+    background:linear-gradient(155deg,#30455b,#192d41);
+    font-size:clamp(13px,1.7vmin,16px);
+  }
+  & > div span { display:block; font-size:inherit; }
+  & svg { width:clamp(30px,4.4vmin,43px); height:clamp(30px,4.4vmin,43px); }
+  @media (orientation:landscape) {
+    flex-direction:column;
+    & > div { gap:10px; }
+  }
+  @media (max-height:560px) {
+    & > div { gap:5px; }
+  }
 }
 @keyframes table-quarter-turn { from { transform:rotate(-90deg); } }
 @keyframes table-mirror { from { transform:scaleX(-1); } }
 @keyframes table-cancel-progress { from { transform:scaleX(0); } }
-body.table-ui #card-controls:has(#table-drag-pads[data-active]) #card-options { opacity:.22; }
+body.table-phone #card-controls:has(#table-drag-pads[data-active]) #card-options { opacity:.22; }
 body.table-ui:has(#table-drag-pads[data-active]) #drag-overlay .draggable {
   filter:drop-shadow(0 4px 5px #0b193e55);
   & .preview-cell-wrap > div { outline:1px solid #ffffffeb; box-shadow:inset 0 2px #ffffff50,inset 0 -3px #16234933 !important; }

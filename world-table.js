@@ -211,21 +211,30 @@
     dragPads.removeAttribute('data-active');
   }
   function measureDragPads() {
+    padState.bounds = dragPads.getBoundingClientRect();
+    padState.side = tablet && innerWidth > innerHeight;
     padState.targets = [...dragPads.children].filter(el => !el.hidden)
       .map(el => ({action:el.dataset.action, rect:el.getBoundingClientRect()}));
   }
   function trackDragPads(x,y) {
     if (!dragPads || !selectedShape) return;
     if (!padState) {
-      // A bonus coming up from below the controls must cross them safely.
+      // A phone bonus coming up from below the controls must cross them safely.
       const rail = dragPads.parentElement.getBoundingClientRect();
-      if (dragStartClientY >= rail.bottom && y >= rail.top && x >= rail.left && x <= rail.right) return;
+      if (!tablet && dragStartClientY >= rail.bottom && y >= rail.top && x >= rail.left && x <= rail.right) return;
       const single = selectedShape.length === 1 && selectedShape[0].length === 1;
       $('table-turn-pad').hidden = single;
       $('table-mirror-pad').hidden = single || !!activeBonusPlacement;
       dragPads.hidden = false;
-      padState = {source:selectedPiece(), active:null};
+      padState = {source:selectedPiece(), active:null, armed:!tablet};
       measureDragPads();
+    }
+    // Tablet targets replace the very cards the player picks up. Wait for
+    // the finger to leave the hand towards the board before accepting actions.
+    if (!padState.armed) {
+      const rail = padState.bounds;
+      if (padState.side ? x >= rail.left : y >= rail.top) return;
+      padState.armed = true;
     }
     const hit = padState.targets.find(({rect}) =>
       rect.width && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom);
@@ -251,14 +260,14 @@
     clearDraft();
     if (action === 'turn') rotateSelectedCard();
     if (action === 'mirror') {
-      // On a narrow rail, the path to and from Turn often crosses Mirror.
-      // Ignore a fast pass between adjacent controls.
-      if (hit.rect.width < 90) {
+      // Allow time to cross Mirror on the way to Turn. Coming back from
+      // another action, require a slightly longer pause to avoid a stray flip.
+      if (hit.rect.width < 90 || tablet) {
         padState.pendingMirror = !previous;
         padState.timer = setTimeout(() => {
           padState.pendingMirror = false;
           mirrorSelectedCard();
-        }, 85);
+        }, previous ? 160 : 120);
       } else mirrorSelectedCard();
     }
     if (action === 'cancel') padState.timer = setTimeout(cancelFromPad, cancelHoldMs);
@@ -279,8 +288,16 @@
     runInlineCancelAction();
     return true;
   }
-  function dragPadTop() {
-    return padState?.active ? padState.targets[0].rect.top : null;
+  function dragPadPosition(block,x,y) {
+    if (!padState?.active) return null;
+    const {bounds,side} = padState;
+    const {width,height} = block.getBoundingClientRect();
+    // Keep the entire shape on the board side of the finger, including
+    // when the first target is at the top of a landscape tablet.
+    return {
+      left:side ? bounds.left-width-10 : Math.max(4,Math.min(x,innerWidth-width-4)),
+      top:side ? Math.max(bounds.top,Math.min(y,bounds.bottom-height)) : bounds.top-height-8
+    };
   }
   function dragPreview(x,y,lift) {
     // Bridge the 2px grid gutters. Fall back to the fingertip along the top edge.
@@ -398,7 +415,6 @@
       pad.append(caption);
       dragPads.append(pad);
     }
-    $('card-action-buttons').append(dragPads);
     const help = button('Spelregels', '?', 'table-tool');
     help.onclick = () => showRulesModal();
     $('table-tools').append(help);
@@ -826,6 +842,8 @@
     move($('world4-phase-bar'), $('table-world'));
     move($('world4-citadel-core-badge'), $('table-stage'));
     move($('card-action-buttons'), $('card-controls'));
+    const padHost = $(tablet ? 'card-controls' : 'card-action-buttons');
+    if (dragPads.parentElement !== padHost) padHost.append(dragPads);
     move($('controls'), document.body);
     for (const {zone, frame} of frames.values()) if (zone.parentNode !== frame) move(zone, frame);
     const visible = [...frames.entries()].filter(([,x]) => x.zone.style.display !== 'none');
@@ -989,7 +1007,7 @@
   }
   window.LocusTable = {
     enabled, layout, schedule, focus, suspend, fitCards, zoneForColor, cellSize, selectedPiece,
-    parkPiece, clearDraft, dragPreview, finishPreview, trackDragPads, dragPadTop, resetDragPads, releaseDragPads
+    parkPiece, clearDraft, dragPreview, finishPreview, trackDragPads, dragPadPosition, resetDragPads, releaseDragPads
   };
   addEventListener('resize', schedule);
   document.addEventListener('DOMContentLoaded', schedule);

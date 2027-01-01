@@ -12121,9 +12121,9 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 
 	</style>
 	<link rel="stylesheet" href="responsive.css?v=20260914-final1">
-	<link rel="stylesheet" href="world-table.css?v=20261231-3">
+	<link rel="stylesheet" href="world-table.css?v=20270101-1">
 	<link rel="stylesheet" href="world4-citadel.css?v=20261220-1">
-	<script src="world-table.js?v=20261231-3"></script>
+	<script src="world-table.js?v=20270101-1"></script>
 	<script src="world4-citadel.js?v=20261220-1"></script>
 	<script src="world4-polish.js?v=20261220-1"></script>
 	<script>
@@ -12564,6 +12564,7 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 							<ul>
 								<li>Kies een kaart uit je hand en plaats hem in een passende zone.</li>
 								<li>Draai of spiegel de vorm voordat je plaatst.</li>
+								<li>Op de tablet maken je kaarten tijdens het slepen plaats voor grote actievakken. Sleep eerst richting het bord om de vakken te activeren.</li>
 								<li>Sleep op telefoon en tablet over de pijl om te draaien of over de driehoekjes om een kaart te spiegelen. Houd je vinger even op het rode kruis of laat daar los om te annuleren.</li>
 								<li>Na plaatsing verdwijnt de kaart uit je hand.</li>
 							</ul>
@@ -21686,12 +21687,11 @@ function processDragPointerMove(ev) {
 	const touchOffsetY = getFingerLiftOffsetY(ev);
 	const tableDrag = usesTablePlacement(ev);
 	if (tableDrag) draggedBlock.style.pointerEvents = 'none';
-	const padTop = tableDrag ? window.LocusTable.dragPadTop() : null;
-	if (padTop !== null) {
-		// Keep the shape visible above the finger and the drag controls.
-		const rect = draggedBlock.getBoundingClientRect();
-		const left = Math.max(4, Math.min(cursorX - offsetX, innerWidth - rect.width - 4));
-		setElPos(draggedBlock, left, padTop - rect.height - 8);
+	const padPosition = tableDrag && window.LocusTable.dragPadPosition(
+		draggedBlock, cursorX - offsetX, cursorY - offsetY
+	);
+	if (padPosition) {
+		setElPos(draggedBlock, padPosition.left, padPosition.top);
 		draggedBlock.style.opacity = '1';
 		return;
 	}
@@ -31669,6 +31669,9 @@ function isWorld4CardAllowed(cardData) {
 			pointerId: options.pointerId || null
 		});
 		startGlobalDragVisuals();
+		if (document.body.classList.contains('table-tablet') && usesTablePlacement(options)) {
+			window.LocusTable.trackDragPads(dragStartClientX, dragStartClientY);
+		}
 	}
 
 	// Voor touch devices op mobiel: toon direct transform buttons bij het blok

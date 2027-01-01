@@ -31,7 +31,11 @@ in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
   loslaten op een geldige plek. Bij een hoekvorm mag het lege midden
   boven een gat in het raster vallen. [Bekijk de rode hoek in level 1.8](docs/rode-hoek.png)
 - **Tijdens het slepen** verschijnen op de [telefoon](docs/draaivak.png) en
-  [tablet](docs/draaivak-tablet.png) vakken voor spiegelen, draaien en annuleren.
+  tablet vakken voor spiegelen, draaien en annuleren.
+  Op de tablet nemen die vakken de plek van je kaarten in, [rechts als je de
+  tablet liggend houdt](docs/tablet-sleepvakken.png) en [onderaan als je hem
+  rechtop houdt](docs/draaivak-tablet.png). Sleep eerst richting het bord om
+  de vakken te activeren. Zo kun je veilig een kaart oppakken.
   Sleep over de driehoekjes om een kaart te spiegelen of over de pijl voor
   een kwartslag naar rechts. Ga uit het vak en weer terug om dit te herhalen.
   Houd het blokje 0,4 seconde op het rode kruis of laat daar los om te annuleren.

@@ -172,7 +172,21 @@ async function testTurnPad(width,height) {
   const before=await active();
   const dest=await center(cell,lift);
   const original=await center(card);
+  const tablet=await page.locator('body.table-tablet').count()>0;
+  const hand=page.locator('#card-controls');
+  const cardsOpacity=()=>page.locator('#card-options').evaluate(el=>getComputedStyle(el).opacity);
+  const board=page.locator('#purple-zone');
+  const boardBounds=await board.boundingBox();
   await send('touchStart',original);
+  if(tablet) {
+    await target.waitFor();
+    assert.equal(await cardsOpacity(),'0');
+    // Picking up or moving across the hand must not trigger its replacement.
+    await send('touchMove',await center(cancel));
+    await page.waitForTimeout(430);
+    assert.deepEqual(await shape(),[[1,0],[1,1]]);
+    assert.equal(await pads.getAttribute('data-active'),null);
+  }
   await send('touchMove',{x:original.x,y:original.y-30});
   await send('touchMove',dest);
   await shot('ready');
@@ -182,6 +196,17 @@ async function testTurnPad(width,height) {
   const pad=await center(target);
   const padBounds=await target.boundingBox();
   assert.ok(padBounds.y+padBounds.height<=height && padBounds.height>=40);
+  if(tablet) {
+    assert.deepEqual(await board.boundingBox(),boardBounds);
+    const area=await hand.boundingBox();
+    const [columns,rows]=width>height ? [1,3] : [3,1];
+    for(const action of [mirror,target,cancel]) {
+      const r=await action.boundingBox();
+      assert.ok(r.width>=135 && r.height>=90,'tablet targets are easy to hit');
+      assert.ok(Math.abs(r.width*columns+8*(columns-1)-area.width)<=3);
+      assert.ok(Math.abs(r.height*rows+8*(rows-1)-area.height)<=3);
+    }
+  }
   const padBottom=padBounds.y+padBounds.height;
   const crossMirror=async()=>{
     if(width>height) await cdp.send('Input.dispatchTouchEvent',{
@@ -191,6 +216,11 @@ async function testTurnPad(width,height) {
   await crossMirror();
   await send('touchMove',pad);
   await shot('turned');
+  if(tablet) {
+    const piece=await page.evaluate(()=>draggedBlock.getBoundingClientRect().toJSON());
+    const rail=await pads.boundingBox();
+    assert.ok(width>height ? piece.right<rail.x : piece.bottom<rail.y,'piece stays beside the targets');
+  }
   assert.deepEqual(await shape(),[[1,1],[1,0]],'one clockwise turn');
   assert.deepEqual(await page.evaluate(()=>draggedShape),await shape());
   assert.equal(await page.locator('[data-placement]').count(),0);
@@ -210,6 +240,7 @@ async function testTurnPad(width,height) {
   assert.equal(await active(),before+3);
   assert.ok(await page.locator('#purple-grid [data-x="4"][data-y="5"].active').count());
   assert.equal(await target.isVisible(),false);
+  if(tablet) assert.equal(await cardsOpacity(),'1');
   await page.locator('#undo-inline-btn').tap();
   assert.equal(await active(),before);
   // Mirror the same piece once per entry. Passing across cancel must not abort it.
