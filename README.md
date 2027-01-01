@@ -30,11 +30,13 @@ in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
   stippellijn betekent dat de vorm daar niet past. De zet telt meteen bij
   loslaten op een geldige plek. Bij een hoekvorm mag het lege midden
   boven een gat in het raster vallen. [Bekijk de rode hoek in level 1.8](docs/rode-hoek.png)
-- **Draaien tijdens het slepen** werkt op telefoon en tablet. Beweeg je vinger
-  over het [draaivak](docs/draaivak.png) op de plek van de knoppen. De vorm
-  draait een kwartslag naar rechts. Sleep meteen door naar het bord of ga
-  opnieuw het vak in voor nog een kwartslag. Dit werkt ook met bonussen van
-  meerdere blokjes. [Bekijk de draai op de tablet](docs/draaivak-tablet.png)
+- **Tijdens het slepen** verschijnen op de [telefoon](docs/draaivak.png) en
+  [tablet](docs/draaivak-tablet.png) vakken voor spiegelen, draaien en annuleren.
+  Sleep over de driehoekjes om een kaart te spiegelen of over de pijl voor
+  een kwartslag naar rechts. Ga uit het vak en weer terug om dit te herhalen.
+  Houd het blokje 0,4 seconde op het rode kruis of laat daar los om te annuleren.
+  Een [bonus](docs/sleepbonus.png) kun je annuleren en, als hij uit meerdere
+  blokjes bestaat, draaien. Bij annuleren behoud je de kaart of bonus.
 - Laat je een handkaart naast het raster of op een ongeldige plek los, dan blijft het
   blokje liggen met knoppen voor **draaien**, **spiegelen** en **annuleren**.
   Pak het blokje opnieuw op om het te verslepen.

@@ -148,6 +148,9 @@ async function testTurnPad(width,height) {
   await preparePurpleCard(page);
   const cdp=await page.context().newCDPSession(page);
   const target=page.locator('#table-turn-pad');
+  const mirror=page.locator('#table-mirror-pad');
+  const cancel=page.locator('#table-cancel-pad');
+  const pads=page.locator('#table-drag-pads');
   const card=page.locator('#card-options .card-option').first();
   const cell=page.locator('#purple-grid [data-x="3"][data-y="4"]');
   const lift=await page.evaluate(()=>TOUCH_FINGER_LIFT_PX);
@@ -175,10 +178,17 @@ async function testTurnPad(width,height) {
   await shot('ready');
   assert.ok(await target.isVisible(),'turn pad appears while dragging');
   assert.deepEqual(await shape(),[[1,0],[1,1]]);
+  assert.ok(await mirror.isVisible() && await cancel.isVisible());
   const pad=await center(target);
   const padBounds=await target.boundingBox();
   assert.ok(padBounds.y+padBounds.height<=height && padBounds.height>=40);
   const padBottom=padBounds.y+padBounds.height;
+  const crossMirror=async()=>{
+    if(width>height) await cdp.send('Input.dispatchTouchEvent',{
+      type:'touchMove', touchPoints:[await center(mirror)]
+    });
+  };
+  await crossMirror();
   await send('touchMove',pad);
   await shot('turned');
   assert.deepEqual(await shape(),[[1,1],[1,0]],'one clockwise turn');
@@ -188,7 +198,9 @@ async function testTurnPad(width,height) {
   await send('touchMove',{x:pad.x,y:padBounds.y-3});
   await send('touchMove',{x:pad.x-8,y:pad.y-1});
   assert.deepEqual(await shape(),[[1,1],[1,0]],'staying inside does not repeat');
+  await crossMirror();
   await send('touchMove',dest);
+  assert.deepEqual(await shape(),[[1,1],[1,0]],'crossing the adjacent control on the return trip');
   await send('touchMove',pad);
   assert.deepEqual(await shape(),[[1,1],[0,1]],'second pass rotates again');
   assert.equal(await active(),before);
@@ -200,6 +212,24 @@ async function testTurnPad(width,height) {
   assert.equal(await target.isVisible(),false);
   await page.locator('#undo-inline-btn').tap();
   assert.equal(await active(),before);
+  // Mirror the same piece once per entry. Passing across cancel must not abort it.
+  await preparePurpleCard(page);
+  await send('touchStart',await center(card));
+  await send('touchMove',dest);
+  const flip=await center(mirror);
+  await send('touchMove',flip);
+  await send('touchMove',{x:flip.x+4,y:flip.y+3});
+  await shot('mirror');
+  assert.deepEqual(await shape(),[[0,1],[1,1]]);
+  assert.deepEqual(await page.evaluate(()=>draggedShape),await shape());
+  await send('touchMove',await center(cancel));
+  await send('touchMove',dest);
+  await page.waitForTimeout(430);
+  assert.deepEqual(await shape(),[[0,1],[1,1]]);
+  await send('touchEnd');
+  assert.equal(await active(),before+3);
+  assert.equal(await cell.evaluate(el=>el.classList.contains('active')),false);
+  await page.locator('#undo-inline-btn').tap();
   // Dropping on the turn pad parks the rotated card, without spending it.
   await preparePurpleCard(page);
   const handSize=await page.evaluate(()=>currentHand.length);
@@ -211,7 +241,16 @@ async function testTurnPad(width,height) {
   assert.deepEqual(await shape(),[[1,1],[1,0]]);
   assert.equal(await page.evaluate(()=>currentHand.length),handSize);
   assert.equal(await active(),before);
-  await page.locator('#table-piece-tools .piece-cancel').tap();
+  // Hold on the cross while still dragging the parked card.
+  await send('touchStart',await center(page.locator('#table-loose-piece')));
+  await send('touchMove',dest);
+  await send('touchMove',await center(cancel));
+  await page.waitForTimeout(450);
+  assert.equal(await shape(),null);
+  assert.equal(await pads.isVisible(),false);
+  await send('touchEnd');
+  assert.equal(await active(),before);
+  assert.equal(await page.evaluate(()=>currentHand.length),handSize);
   await page.evaluate(()=>{bonusInventory.purple=2;updateBonusInventoryUI()});
   const badge=page.locator('.bonus-badge[data-bonus-key=purple]');
   const start=await center(badge);
@@ -220,6 +259,9 @@ async function testTurnPad(width,height) {
   if(start.y>padBottom)await send('touchMove',pad);
   await send('touchMove',dest);
   assert.deepEqual(await shape(),[[1],[1]],'leaving bonus tray does not rotate');
+  assert.equal(await mirror.isVisible(),false);
+  assert.ok(await cancel.isVisible());
+  await shot('bonus');
   await send('touchMove',await center(target));
   assert.deepEqual(await shape(),[[1,1]]);
   assert.deepEqual(await page.evaluate(()=>activeBonusPlacement.shape),[[1,1]]);
@@ -236,14 +278,26 @@ async function testTurnPad(width,height) {
   await send('touchCancel');
   assert.equal(await target.isVisible(),false);
   assert.equal(await page.evaluate(()=>bonusInventory.purple),2);
+  await send('touchStart',await center(badge));
+  await send('touchMove',dest);
+  await send('touchMove',await center(cancel));
+  await send('touchEnd');
+  assert.equal(await page.evaluate(()=>activeBonusPlacement),null);
+  assert.equal(await page.evaluate(()=>bonusInventory.purple),2);
+  assert.equal(await pads.isVisible(),false);
+  assert.equal(await active(),before);
   await page.evaluate(()=>{freePlacementsRemaining=1;updateBonusInventoryUI()});
   await send('touchStart',await center(page.locator('.bonus-badge[data-bonus-key=free]')));
   await send('touchMove',dest);
   assert.equal(await target.isVisible(),false,'single squares do not need a turn pad');
-  await send('touchCancel');
+  assert.equal(await mirror.isVisible(),false);
+  assert.ok(await cancel.isVisible());
+  await send('touchMove',await center(cancel));
+  await send('touchEnd');
+  assert.equal(await page.evaluate(()=>activeBonusPlacement),null);
   assert.equal(await page.evaluate(()=>freePlacementsRemaining),1);
   assert.deepEqual(errors,[]);
-  console.log('PASS swipe to rotate cards and bonuses',width,height);
+  console.log('PASS turn, mirror, cancel, bonus and free drag controls',width,height);
   await page.close();
 }
 async function testLoosePiece(width,height) {

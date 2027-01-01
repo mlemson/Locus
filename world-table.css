@@ -1353,43 +1353,60 @@ body.game-ui-v5 .objective-toast.start-bonus {
   }
 }
 
-/* The turn target occupies the controls only while a piece is moving. */
-#table-turn-pad[hidden] { display:none !important; }
-body.table-ui #table-app#table-app #card-action-buttons:has(> #table-turn-pad:not([hidden])) {
+/* Drag actions replace the controls without changing the board geometry. */
+#table-drag-pads[hidden], #table-drag-pads > [hidden] { display:none !important; }
+body.table-ui #table-app#table-app #card-action-buttons:has(> #table-drag-pads:not([hidden])) {
   position:relative !important;
-  & > :not(#table-turn-pad) { opacity:0 !important; pointer-events:none !important; }
+  & > :not(#table-drag-pads) { opacity:0 !important; pointer-events:none !important; }
 }
-#table-turn-pad:not([hidden]) {
+#table-drag-pads:not([hidden]) {
   position:absolute; inset:0; z-index:4; pointer-events:none; user-select:none;
-  display:flex; align-items:center; justify-content:center; text-align:center;
-  gap:10px; padding:0 10px; box-sizing:border-box; border-radius:12px;
-  color:#ffe3a2; background:linear-gradient(115deg,#273749,#344359 50%,#273749);
-  border:1.5px dashed #ffd17a; box-shadow:inset 0 0 14px #fbc56013;
-  font:700 14px/1.2 system-ui,sans-serif;
-  & svg { width:26px; height:26px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-  & span:last-child { display:none; }
-  &[data-turned] {
+  display:flex; gap:5px; container-type:inline-size;
+  & > div {
+    position:relative; flex:1; min-width:0; display:flex; align-items:center;
+    justify-content:center; gap:6px; border-radius:11px; overflow:hidden;
+    background:linear-gradient(145deg,#30465b,#1e3145); color:#ffdf99;
+    border:1.5px dashed #ecc075;
+    font:700 12px/1.1 system-ui,sans-serif;
+  }
+  & svg { width:22px; height:22px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  & #table-mirror-pad { color:#baddff; border-color:#8fbee7; }
+  & #table-cancel-pad {
+    color:#ffdad7; background:linear-gradient(145deg,#603537,#421f26); border-color:#e58784;
+  }
+  &[data-active=mirror] #table-mirror-pad, &[data-active=turn] #table-turn-pad {
     color:#e4ffef; border-style:solid; border-color:#84e6bb;
     background:linear-gradient(115deg,#18413f,#205953 50%,#18413f);
     box-shadow:0 0 12px #63eabc30,inset 0 0 12px #83ffbf15;
-    & span:first-of-type { display:none; }
-    & span:last-child { display:block; }
+  }
+  &[data-active=cancel] #table-cancel-pad {
+    border-style:solid; border-color:#ffb5ab; color:white; background:#a63d43;
+    &::after {
+      content:''; position:absolute; inset:auto 0 0; height:4px;
+      background:#ffe0cc; transform-origin:left;
+      animation:table-cancel-progress var(--cancel-hold) linear;
+    }
   }
   @media (prefers-reduced-motion:no-preference) {
-    &[data-turned] svg { animation:table-quarter-turn .24s ease-out; }
+    &[data-active=turn] #table-turn-pad svg { animation:table-quarter-turn .24s ease-out; }
+    &[data-active=mirror] #table-mirror-pad svg { animation:table-mirror .26s ease-out; }
   }
 }
-body.table-tablet #table-turn-pad:not([hidden]), body.table-landscape #table-turn-pad:not([hidden]) {
-  flex-direction:column; gap:5px; font-size:13px;
+@container (width < 310px) {
+  #table-drag-pads > div { flex-direction:column; gap:2px; }
+  #table-drag-pads > div span { font-size:11px; }
+}
+@container (width < 210px) {
+  #table-drag-pads > div span { display:none; }
 }
 @media (orientation:portrait) {
-  body.table-tablet #table-turn-pad:not([hidden]) { top:14px; }
+  body.table-tablet #table-drag-pads:not([hidden]) { top:14px; }
 }
-@keyframes table-quarter-turn { from { transform:rotate(-90deg); } to { transform:rotate(0); } }
-body.table-ui #card-controls:has(#table-turn-pad[data-turned]) #card-options {
-  opacity:.22;
-}
-body.table-ui:has(#table-turn-pad[data-turned]) #drag-overlay .draggable {
+@keyframes table-quarter-turn { from { transform:rotate(-90deg); } }
+@keyframes table-mirror { from { transform:scaleX(-1); } }
+@keyframes table-cancel-progress { from { transform:scaleX(0); } }
+body.table-ui #card-controls:has(#table-drag-pads[data-active]) #card-options { opacity:.22; }
+body.table-ui:has(#table-drag-pads[data-active]) #drag-overlay .draggable {
   filter:drop-shadow(0 4px 5px #0b193e55);
   & .preview-cell-wrap > div { outline:1px solid #ffffffeb; box-shadow:inset 0 2px #ffffff50,inset 0 -3px #16234933 !important; }
 }

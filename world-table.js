@@ -201,37 +201,86 @@
   }
   // Touch pointers stay captured by the hand or bonus tray throughout a drag.
   // Read their coordinates, not pointerenter on the controls beneath them.
-  let turnPad, turnState = null;
-  function resetTurnPad() {
-    if (!turnState) return;
-    turnState = null;
-    turnPad.hidden = true;
-    turnPad.removeAttribute('data-turned');
+  let dragPads, padState = null;
+  const cancelHoldMs = 400;
+  function resetDragPads() {
+    if (!padState) return;
+    clearTimeout(padState.timer);
+    padState = null;
+    dragPads.hidden = true;
+    dragPads.removeAttribute('data-active');
   }
-  function trackTurnPad(x,y) {
-    if (!turnPad || !selectedShape || (selectedShape.length === 1 && selectedShape[0].length === 1)) return;
-    if (!turnState) {
+  function measureDragPads() {
+    padState.targets = [...dragPads.children].filter(el => !el.hidden)
+      .map(el => ({action:el.dataset.action, rect:el.getBoundingClientRect()}));
+  }
+  function trackDragPads(x,y) {
+    if (!dragPads || !selectedShape) return;
+    if (!padState) {
       // A bonus coming up from below the controls must cross them safely.
-      const rail = turnPad.parentElement.getBoundingClientRect();
+      const rail = dragPads.parentElement.getBoundingClientRect();
       if (dragStartClientY >= rail.bottom && y >= rail.top && x >= rail.left && x <= rail.right) return;
-      turnPad.hidden = false;
-      turnState = {inside:false, rect:turnPad.getBoundingClientRect()};
+      const single = selectedShape.length === 1 && selectedShape[0].length === 1;
+      $('table-turn-pad').hidden = single;
+      $('table-mirror-pad').hidden = single || !!activeBonusPlacement;
+      dragPads.hidden = false;
+      padState = {source:selectedPiece(), active:null};
+      measureDragPads();
     }
-    const rect = turnState.rect;
-    if (!rect.width || !rect.height) return resetTurnPad();
-    // Require a clear exit before re-arming, so finger jitter can't spin a piece.
-    const margin = turnState.inside ? 9 : 0;
-    const inside = x >= rect.left-margin && x <= rect.right+margin &&
-      y >= rect.top-margin && y <= rect.bottom+margin;
-    if (inside === turnState.inside) return;
-    turnState.inside = inside;
-    turnPad.toggleAttribute('data-turned',inside);
-    if (!inside) return;
+    const hit = padState.targets.find(({rect}) =>
+      rect.width && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom);
+    const action = hit?.action || null;
+    if (action === padState.active) return;
+    // Ignore small movements at a transform's edge, but always let the
+    // player leave the red pad immediately to abort a pending cancellation.
+    if (!hit && padState.active && padState.active !== 'cancel') {
+      const {rect} = padState.targets.find(t => t.action === padState.active);
+      if (x >= rect.left-8 && x <= rect.right+8 && y >= rect.top-8 && y <= rect.bottom+8) return;
+    }
+    clearTimeout(padState.timer);
+    const previous = padState.active;
+    // A quick trip from the board to Mirror and back still counts as a flip.
+    if (!action && padState.pendingMirror) mirrorSelectedCard();
+    padState.pendingMirror = false;
+    padState.active = action;
+    if (!action) {
+      dragPads.removeAttribute('data-active');
+      return;
+    }
+    dragPads.dataset.active = action;
     clearDraft();
-    rotateSelectedCard();
+    if (action === 'turn') rotateSelectedCard();
+    if (action === 'mirror') {
+      // On a narrow rail, the path to and from Turn often crosses Mirror.
+      // Ignore a fast pass between adjacent controls.
+      if (hit.rect.width < 90) {
+        padState.pendingMirror = !previous;
+        padState.timer = setTimeout(() => {
+          padState.pendingMirror = false;
+          mirrorSelectedCard();
+        }, 85);
+      } else mirrorSelectedCard();
+    }
+    if (action === 'cancel') padState.timer = setTimeout(cancelFromPad, cancelHoldMs);
   }
-  function turnPadTop() {
-    return turnState?.inside ? turnState.rect.top : null;
+  function releaseDragPads(x,y) {
+    if (!padState) return false;
+    trackDragPads(x,y);
+    if (padState?.pendingMirror) {
+      clearTimeout(padState.timer);
+      padState.pendingMirror = false;
+      mirrorSelectedCard();
+    }
+    return cancelFromPad();
+  }
+  function cancelFromPad() {
+    if (padState?.active !== 'cancel' || padState.source !== selectedPiece()) return false;
+    suppressCardSelectUntil = Date.now() + 350;
+    runInlineCancelAction();
+    return true;
+  }
+  function dragPadTop() {
+    return padState?.active ? padState.targets[0].rect.top : null;
   }
   function dragPreview(x,y,lift) {
     // Bridge the 2px grid gutters. Fall back to the fingertip along the top edge.
@@ -302,7 +351,7 @@
     }
   }
   function suspend() {
-    resetTurnPad();
+    resetDragPads();
     clearDraft();
     expanded = pair = picking = null;
     if (!app) return;
@@ -329,13 +378,27 @@
       control.title = control.getAttribute('aria-label');
       control.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`);
     }
-    turnPad = document.createElement('div');
-    turnPad.id = 'table-turn-pad';
-    turnPad.hidden = true;
-    turnPad.setAttribute('aria-hidden','true');
-    turnPad.append($('rotate-card-btn').querySelector('svg').cloneNode(true));
-    turnPad.insertAdjacentHTML('beforeend','<span>Sleep hier om te draaien</span><span>90° gedraaid</span>');
-    $('card-action-buttons').append(turnPad);
+    dragPads = document.createElement('div');
+    dragPads.id = 'table-drag-pads';
+    dragPads.hidden = true;
+    dragPads.setAttribute('aria-hidden','true');
+    dragPads.style.setProperty('--cancel-hold',cancelHoldMs+'ms');
+    for (const [action,label] of [['mirror','Spiegel'],['turn','Draai'],['cancel','Annuleer']]) {
+      const pad = document.createElement('div');
+      pad.id = 'table-'+action+'-pad';
+      pad.dataset.action = action;
+      if (action === 'cancel') {
+        pad.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>';
+      } else {
+        const control = $(action === 'turn' ? 'rotate-card-btn' : 'mirror-card-btn');
+        pad.append(control.querySelector('svg').cloneNode(true));
+      }
+      const caption = document.createElement('span');
+      caption.textContent = label;
+      pad.append(caption);
+      dragPads.append(pad);
+    }
+    $('card-action-buttons').append(dragPads);
     const help = button('Spelregels', '?', 'table-tool');
     help.onclick = () => showRulesModal();
     $('table-tools').append(help);
@@ -903,9 +966,9 @@
       }
       updateEdges(key);
     }
-    if (turnState) {
-      if (tablet || phone) turnState.rect = turnPad.getBoundingClientRect();
-      else resetTurnPad();
+    if (padState) {
+      if (tablet || phone) measureDragPads();
+      else resetDragPads();
     }
     if (draft && !currentDraft()) clearDraft();
     positionLoosePiece();
@@ -926,7 +989,7 @@
   }
   window.LocusTable = {
     enabled, layout, schedule, focus, suspend, fitCards, zoneForColor, cellSize, selectedPiece,
-    parkPiece, clearDraft, dragPreview, finishPreview, trackTurnPad, turnPadTop, resetTurnPad
+    parkPiece, clearDraft, dragPreview, finishPreview, trackDragPads, dragPadTop, resetDragPads, releaseDragPads
   };
   addEventListener('resize', schedule);
   document.addEventListener('DOMContentLoaded', schedule);
