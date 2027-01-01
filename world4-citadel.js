@@ -19,7 +19,7 @@
       stars:[
         { type:'primary', label:'Hoofddoel', detail:'Open de poort + 100 punten' },
         { type:'noBonus', label:'Geen bonussen', detail:'Gebruik geen bonusblokken' },
-        { type:'maxActive', value:38, label:'Compact', detail:'Maximaal 38 actieve cells' }
+        { type:'maxActive', value:38, label:'Compact', detail:'Maximaal 38 bezette vakjes' }
       ],
       phases:[
         { type:'key', color:'blauw', label:'Sleutel in groen' },
@@ -36,7 +36,7 @@
       stars:[
         { type:'primary', label:'Hoofddoel', detail:'Open de poort + 150 punten' },
         { type:'precision', min:150, max:190, label:'Precisiewerk', detail:'Eindig tussen 150–190 punten' },
-        { type:'maxActive', value:40, label:'Zuinig bouwen', detail:'Maximaal 40 actieve cells' }
+        { type:'maxActive', value:40, label:'Zuinig bouwen', detail:'Maximaal 40 bezette vakjes' }
       ],
       phases:[
         { type:'key', color:'blauw', label:'Vind de sleutel' },
@@ -53,8 +53,8 @@
       primaryText:'Open beide poorten en scoor 165 punten.',
       stars:[
         { type:'primary', label:'Hoofddoel', detail:'Open 2 poorten + 165 punten' },
-        { type:'noLarge', label:'Kleine middelen', detail:'Gebruik geen Large kaart' },
-        { type:'maxActive', value:48, label:'Compact', detail:'Maximaal 48 actieve cells' }
+        { type:'noLarge', label:'Kleine middelen', detail:'Gebruik geen grote kaart' },
+        { type:'maxActive', value:48, label:'Compact', detail:'Maximaal 48 bezette vakjes' }
       ],
       phases:[
         { type:'door', doorId:'w4:33:gate:green', label:'Groene poort' },
@@ -72,7 +72,7 @@
       stars:[
         { type:'primary', label:'Hoofddoel', detail:'2 poorten + 180 punten' },
         { type:'noBonus', label:'Geen bonussen', detail:'Gebruik geen bonusblokken' },
-        { type:'doorsByTurn', value:10, label:'Snel gekraakt', detail:'Open beide poorten vóór beurt 10' }
+        { type:'doorsByTurn', value:10, label:'Snel gekraakt', detail:'Open beide poorten uiterlijk in beurt 10' }
       ],
       phases:[
         { type:'key', color:'blauw', label:'Sleutel 1' },
@@ -90,7 +90,7 @@
       primaryText:'Open de nauwe route en scoor 195 punten.',
       stars:[
         { type:'primary', label:'Hoofddoel', detail:'Open 2 poorten + 195 punten' },
-        { type:'maxActive', value:44, label:'Efficiënt', detail:'Maximaal 44 actieve cells' },
+        { type:'maxActive', value:44, label:'Efficiënt', detail:'Maximaal 44 bezette vakjes' },
         { type:'precision', min:195, max:225, label:'Precisiewerk', detail:'Eindig tussen 195–225 punten' }
       ],
       phases:[
@@ -131,7 +131,7 @@
       stars:[
         { type:'primary', label:'Hoofddoel', detail:'Herstel de ruïne + 220 punten' },
         { type:'noBonus', label:'Geen bonussen', detail:'Gebruik geen bonusblokken' },
-        { type:'maxActive', value:52, label:'Restaurateur', detail:'Maximaal 52 actieve cells' }
+        { type:'maxActive', value:52, label:'Restaurateur', detail:'Maximaal 52 bezette vakjes' }
       ],
       phases:[
         { type:'door', doorId:'w4:37:gate:yellow', label:'Ruïnepoort' },
@@ -150,7 +150,7 @@
       stars:[
         { type:'primary', label:'Hoofddoel', detail:'Ontdek rood + 240 punten' },
         { type:'precision', min:240, max:285, label:'Precisiewerk', detail:'Eindig tussen 240–285 punten' },
-        { type:'noLarge', label:'Licht reizen', detail:'Gebruik geen Large kaart' }
+        { type:'noLarge', label:'Licht reizen', detail:'Gebruik geen grote kaart' }
       ],
       phases:[
         { type:'door', doorId:'w4:38:gate:green', label:'Eerste doorgang' },
@@ -191,7 +191,7 @@
       stars:[
         { type:'primary', label:'Bereik de citadelkern', detail:'3 poorten + kern + 350 punten' },
         { type:'maxBonuses', value:2, label:'Beheerst', detail:'Gebruik maximaal 2 bonussen' },
-        { type:'maxActive', value:85, label:'Precisie', detail:'Maximaal 85 actieve cells' }
+        { type:'maxActive', value:85, label:'Precisie', detail:'Maximaal 85 bezette vakjes' }
       ],
       phases:[
         { type:'door', doorId:'w4:40:gate:green', label:'Groene poort' },
@@ -210,7 +210,6 @@
     doorsOpened:[],
     doorOpenTurns:{},
     keysUsed:[],
-    maxActiveSeen:0,
     primaryCompletedOnCard:null,
     primaryWasComplete:false
   });
@@ -318,9 +317,12 @@
     const open = (cfg.doors || []).filter(d => isDoorOpen(d.id)).length;
     const bits = [];
     if (cfg.doors?.length) bits.push(`${open}/${cfg.doors.length} poorten`);
-    if (cfg.ruin) bits.push(ruinComplete() ? 'ruïne ✓' : 'ruïne');
+    if (cfg.ruin) {
+      const cells = document.querySelectorAll('.cell.w4-ruin-required');
+      bits.push(`Ruïne ${[...cells].filter(c => c.classList.contains('active')).length}/${cells.length}`);
+    }
     if (cfg.core) bits.push(coreComplete() ? 'kern ✓' : 'kern');
-    bits.push(`${Math.min(scoreTotal(scores), cfg.scoreTarget)}/${cfg.scoreTarget} p`);
+    bits.push(`${scoreTotal(scores)}/${cfg.scoreTarget} p`);
     return bits.join(' · ');
   }
 
@@ -347,39 +349,101 @@
     return p;
   }
 
-  function evaluateStar(star, scores = runtime.lastScores || getScoresFallback(), atRoundEnd = false) {
-    if (!star) return false;
-    const stats = runtime.stats || freshStats();
+  // The HUD, round summary and saved stars all evaluate the same counters.
+  function evaluateStar(star, scores, atRoundEnd) {
+    const stats = runtime.stats;
+    const cfg = getLevelConfig();
+    const result = (met, state, short, progress) => ({
+      earned:met, state:atRoundEnd ? (met ? 'complete' : 'missed') : state, short, progress
+    });
+    const limit = (used, max, unit, compact) => {
+      const ok = used <= max;
+      const count = max ? `${used}/${max}` : String(used);
+      return result(ok, ok ? 'on-track' : 'missed', `${count} ${compact}`,
+        `${unit} · ${count}` + (ok || !max ? '' : ` · ${used-max} te veel`));
+    };
     switch (star.type) {
-      case 'primary': return isPrimaryComplete(currentLevelNumber(), scores);
-      case 'noBonus': return stats.bonusesUsed === 0;
-      case 'maxBonuses': return stats.bonusesUsed <= Number(star.value || 0);
-      case 'maxActive': return activeCellCount() <= Number(star.value || 0);
+      case 'primary': {
+        const done = isPrimaryComplete(currentLevelNumber(), scores);
+        return result(done, done ? 'complete' : 'open', `${scoreTotal(scores)}/${cfg.scoreTarget}`, primaryProgressText(currentLevelNumber(), scores));
+      }
+      case 'noBonus':
+      case 'maxBonuses': return limit(stats.bonusesUsed, star.value || 0, 'Bonussen gebruikt', 'bonus');
+      case 'maxActive': return limit(activeCellCount(), star.value, 'Vakjes bezet', 'vak');
+      case 'noLarge': return limit(stats.largeCardsUsed, 0, 'Grote kaarten', 'groot');
+      case 'noGolden': return limit(stats.goldenCardsUsed, 0, 'Gouden kaarten', 'goud');
       case 'precision': {
         const total = scoreTotal(scores);
-        return total >= Number(star.min || 0) && total <= Number(star.max || Infinity);
+        const low = total < star.min;
+        const high = total > star.max;
+        const delta = low ? `nog ${star.min-total} nodig` : high ? `${total-star.max} te hoog` : 'binnen de marge';
+        return result(!low && !high, low ? 'open' : high ? 'high' : 'on-track',
+          `${star.min}–${star.max}`, `${total} punten · ${delta}`);
       }
-      case 'noLarge': return stats.largeCardsUsed === 0;
-      case 'noGolden': return stats.goldenCardsUsed === 0;
       case 'doorsByTurn': {
-        const cfg = getLevelConfig();
-        return !!cfg && (cfg.doors || []).every(d => {
-          const t = Number(stats.doorOpenTurns?.[d.id]);
-          return Number.isFinite(t) && t <= Number(star.value || 0);
-        });
+        const turn = Math.max(1, Number(turnCount) || 1);
+        const count = cfg.doors.filter(d => {
+          const opened = stats.doorOpenTurns?.[d.id];
+          return opened != null && opened <= star.value;
+        }).length;
+        const done = count === cfg.doors.length;
+        const doors = `${count}/${cfg.doors.length}`;
+        return result(done, done ? 'complete' : turn > star.value ? 'missed' : 'open',
+          done ? `${doors} open` : `Beurt ${turn}/${star.value}`,
+          `${doors} poorten op tijd · beurt ${turn}`);
       }
       case 'finalCard': {
-        if (!atRoundEnd) return stats.primaryCompletedOnCard != null;
-        return stats.primaryCompletedOnCard != null && Number(stats.primaryCompletedOnCard) === Number(stats.cardsPlayed);
+        const card = stats.primaryCompletedOnCard;
+        const last = stats.cardsPlayed;
+        const done = card != null && card === last && isPrimaryComplete(currentLevelNumber(), scores);
+        const missed = card != null && card < last;
+        const progress = card != null ? `Doel op kaart ${card} · laatste kaart ${last}`
+          : stats.primaryWasComplete ? 'Doel zonder kaart bereikt' : `Kaarten gespeeld · ${last}`;
+        return result(done, done ? 'on-track' : missed ? 'missed' : stats.primaryWasComplete ? 'off-track' : 'open',
+          done && !atRoundEnd ? 'Rond af' : `Kaart ${last}`, progress);
       }
-      default: return false;
     }
+    throw new Error(`Onbekend sterdoel: ${star.type}`);
   }
 
   function getStarResults(scores = runtime.lastScores || getScoresFallback(), atRoundEnd = false) {
+    return (getLevelConfig()?.stars || []).map((star, index) => ({
+      ...star, index, ...evaluateStar(star, scores, atRoundEnd)
+    }));
+  }
+
+  const stripLabels = {
+    primary:'Hoofddoel', noBonus:'Bonusvrij', maxBonuses:'Bonussen', maxActive:'Bezet',
+    noGolden:'Zonder goud', noLarge:'Kleine inzet', precision:'Eindscore', doorsByTurn:'Op tijd', finalCard:'Laatste zet'
+  };
+  const goalStates = {
+    open:['☆','Nog open'], complete:['★','Gehaald'], 'on-track':['✓','Op koers'],
+    high:['!','Te hoog'], 'off-track':['!','Nu geen ster'], missed:['×','Niet meer haalbaar']
+  };
+
+  function showGoals() {
     const cfg = getLevelConfig();
-    if (!cfg) return [];
-    return (cfg.stars || []).map((star, i) => ({ ...star, index:i, earned:evaluateStar(star, scores, atRoundEnd) }));
+    if (!cfg) return;
+    const dialog = document.createElement('dialog');
+    dialog.id = 'w4-goals';
+    dialog.setAttribute('aria-labelledby','w4-goals-title');
+    dialog.innerHTML = `<form method="dialog"><button aria-label="Sluiten">×</button></form>
+      <small>WERELD 4 · LEVEL ${cfg.id}</small><h2 id="w4-goals-title">${escapeHtml(cfg.title)}</h2>
+      ${getStarResults().map(s => {
+        const [icon, status] = goalStates[s.state];
+        const description = s.type === 'primary' ? cfg.primaryText : s.detail + '.';
+        return `<section class="is-${s.state}"><header><b aria-hidden="true">${icon}</b>${escapeHtml(s.label)}</header>
+          <p>${escapeHtml(description)}</p><strong>${escapeHtml(s.progress)}</strong><small>${status}</small></section>`;
+      }).join('')}
+      <footer>Je krijgt je sterren bij het afronden van het hoofddoel.</footer>`;
+    dialog.addEventListener('close', () => dialog.remove(), {once:true});
+    dialog.addEventListener('click', e => {
+      if (e.target !== dialog) return;
+      const rect = dialog.getBoundingClientRect();
+      if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) dialog.close();
+    });
+    document.body.appendChild(dialog);
+    dialog.showModal();
   }
 
   function getSavedStars() {
@@ -404,7 +468,10 @@
     if (!zone) return null;
     let strip = document.getElementById('world4-star-strip');
     if (!strip) {
-      strip = document.createElement('div');
+      strip = document.createElement('button');
+      strip.type = 'button';
+      strip.setAttribute('aria-haspopup','dialog');
+      strip.addEventListener('click', showGoals);
       strip.id = 'world4-star-strip';
       strip.setAttribute('aria-label','Sterdoelen voor Wereld 4');
       zone.appendChild(strip);
@@ -434,16 +501,20 @@
     const cfg = getLevelConfig();
     if (!cfg) return;
     recalcPhase();
+    const results = getStarResults(scores);
     const strip = ensureHud();
     if (strip) {
-      const results = getStarResults(scores, false);
-      strip.innerHTML = results.map((s, i) => {
-        const isPrimary = i === 0;
-        const primaryDone = isPrimary && s.earned;
-        const optionalOnTrack = !isPrimary && s.earned;
-        const cls = [isPrimary ? 'is-primary' : '', primaryDone ? 'is-complete' : '', optionalOnTrack ? 'is-on-track' : ''].filter(Boolean).join(' ');
-        return `<div class="w4-star-card ${cls}" title="${escapeHtml(s.detail || s.label)}"><span class="w4-star-icon">${isPrimary ? '★' : '☆'}</span><span><strong>${escapeHtml(s.label)}</strong><small>${escapeHtml(s.detail || '')}</small></span></div>`;
+      const markup = results.map(s => {
+        const [icon, status] = goalStates[s.state];
+        const title = `${s.label} · ${s.progress} · ${status}`;
+        const label = s.state === 'missed' ? 'Gemist' : stripLabels[s.type];
+        return `<span class="w4-star-card is-${s.state} ${s.index === 0 ? 'is-primary' : ''}" title="${escapeHtml(title)}"><span class="w4-star-icon">${icon}</span><span><strong>${escapeHtml(label)}</strong><small>${escapeHtml(s.short)}</small></span></span>`;
       }).join('');
+      if (strip._markup !== markup) {
+        strip._markup = markup;
+        strip.innerHTML = markup;
+        strip.setAttribute('aria-label', 'Bekijk sterdoelen. ' + results.map(s => `${s.label}, ${goalStates[s.state][1]}, ${s.progress}`).join('. '));
+      }
     }
     const bar = ensurePhaseBar();
     if (bar) {
@@ -452,12 +523,16 @@
       const guide = currentLevelNumber() === 31
         ? `<p class="w4-intro-guide">${runtime.phase === 0 ? 'START — Leg je eerste kaart op de lichte startcel in groen en bouw door naar de sleutel.' : runtime.phase === 1 ? 'POORT — Sleutel gevonden! Bedek nu de omrande cel in blauw.' : 'PUNTEN — Poort open! Verzamel 100 punten om door te gaan.'}</p>`
         : '';
-      bar.innerHTML = `<span class="w4-phase-kicker">${cfg.boss ? 'FASE VAN DE CITADEL' : escapeHtml(cfg.title)}</span><div class="w4-phase-track">${phases.map((p,i) => {
+      const phasesHTML = `<span class="w4-phase-kicker">${cfg.boss ? 'FASE VAN DE CITADEL' : escapeHtml(cfg.title)}</span><div class="w4-phase-track">${phases.map((p,i) => {
         const done = phaseComplete(p, scores);
         const current = i === runtime.phase && !done;
         const icon = p.type === 'key' ? 'S' : p.type === 'door' ? 'P' : p.type === 'score' ? '★' : String(i+1);
         return `<div class="w4-phase-step ${done?'is-done':''} ${current?'is-current':''}"><span>${done?'✓':icon}</span><small>${escapeHtml(p.label || '')}</small></div>`;
       }).join('')}</div>${guide}`;
+      if (bar._markup !== phasesHTML) {
+        bar._markup = phasesHTML;
+        bar.innerHTML = phasesHTML;
+      }
     }
     try {
       const current = document.getElementById('objective-current');
@@ -465,7 +540,8 @@
         const compact = currentLevelNumber() === 31
           ? `<span class="w4-mobile-objective">${runtime.phase === 0 ? 'Begin op startcel; bereik sleutel.' : runtime.phase === 1 ? 'Bedek de poort in blauw.' : 'Scoor 100 punten.'}</span>`
           : '';
-        current.innerHTML = `<span class="w4-full-objective"><strong>Doel:</strong> ${escapeHtml(cfg.primaryText)} <span class="w4-objective-progress">${escapeHtml(primaryProgressText(currentLevelNumber(), scores))}</span></span>${compact}`;
+        const objective = `<span class="w4-full-objective"><strong>Doel:</strong> ${escapeHtml(cfg.primaryText)} <span class="w4-objective-progress">${escapeHtml(results[0].progress)}</span></span>${compact}`;
+        if (current.innerHTML !== objective) current.innerHTML = objective;
       }
     } catch (_) {}
   }
@@ -541,6 +617,7 @@
     if (!list.includes(key)) {
       list = list.concat(key);
       try { if (typeof setWorld4AllowedColors === 'function') setWorld4AllowedColors(list); } catch (_) {}
+      updateBonusInventoryUI();
       releaseCardsForColor(key);
       if (!runtime.restoring && opts.toast !== false) {
         try { showObjectiveToast(`✦ ${COLOR_LABEL[key]} gebied ontdekt!`); } catch (_) {}
@@ -716,7 +793,7 @@
     // World 4 keeps hidden-color cards in reserve, so release them at the same moment.
     if (key) releaseCardsForColor(key);
     applyZoneVisibility(allowedColors());
-    recalcPhase(); renderHud();
+    renderHud();
   }
 
   function onDoorOpened(doorId) {
@@ -731,7 +808,7 @@
     }
     if (spec?.revealOnOpen) spec.revealOnOpen.forEach(c => revealColor(c, { toast:!runtime.restoring }));
     updateCoreLockState();
-    recalcPhase(); renderHud();
+    renderHud();
   }
 
   function onCardPlayed(card, placementResult) {
@@ -739,28 +816,26 @@
     runtime.stats.cardsPlayed += 1;
     if (String(card?.category || '').toLowerCase() === 'large') runtime.stats.largeCardsUsed += 1;
     if (card?.isGolden || card?.color?.isGolden) runtime.stats.goldenCardsUsed += 1;
-    runtime.stats.maxActiveSeen = Math.max(runtime.stats.maxActiveSeen, activeCellCount());
     const nowPrimary = isPrimaryComplete(currentLevelNumber(), runtime.lastScores || getScoresFallback());
     if (nowPrimary && !runtime.stats.primaryWasComplete && runtime.stats.primaryCompletedOnCard == null) {
       runtime.stats.primaryCompletedOnCard = runtime.stats.cardsPlayed;
     }
     runtime.stats.primaryWasComplete = nowPrimary;
-    recalcPhase(); renderHud();
+    renderHud();
   }
 
   function onBonusUsed(colorKey) {
-    if (!isWorld4() || runtime.restoring || colorKey === 'purchased') return;
-    runtime.stats.bonusesUsed += 1;
-    runtime.stats.maxActiveSeen = Math.max(runtime.stats.maxActiveSeen, activeCellCount());
+    if (!isWorld4() || runtime.restoring) return;
+    // A paid placement isn't a bonus, but it can finish the objective without a card.
+    if (colorKey !== 'purchased') runtime.stats.bonusesUsed += 1;
     runtime.stats.primaryWasComplete = isPrimaryComplete(currentLevelNumber(), runtime.lastScores || getScoresFallback());
-    recalcPhase(); renderHud();
+    renderHud();
   }
 
   function onScoreUpdated(scores) {
     if (!isWorld4()) return;
     runtime.lastScores = scores ? clone(scores) : getScoresFallback();
-    runtime.stats.maxActiveSeen = Math.max(runtime.stats.maxActiveSeen, activeCellCount());
-    recalcPhase(); updateCoreLockState(); renderHud(runtime.lastScores);
+    updateCoreLockState(); renderHud(runtime.lastScores);
   }
 
   function isCellBlocked(cell) {
@@ -809,7 +884,6 @@
     try {
       if (snapshot.freePlacements != null) {
         freePlacementsRemaining = snapshot.freePlacements;
-        updateBonusInventoryUI();
       }
       runtime.phase = Number(snapshot.runtime?.phase || 0);
       runtime.stats = clone(snapshot.runtime?.stats || freshStats());
@@ -817,6 +891,7 @@
       if (typeof setWorld4AllowedColors === 'function') setWorld4AllowedColors(snapshot.allowedColors || getLevelConfig()?.startColors || []);
       if (typeof setWorld4UnlockedColors === 'function') setWorld4UnlockedColors(snapshot.unlockedColors || []);
       applyZoneVisibility(snapshot.allowedColors || []);
+      updateBonusInventoryUI();
 
       // Return cards released after the snapshot to the locked reserve.
       const reserveIds = new Set(snapshot.reserveIds || []);
@@ -856,7 +931,7 @@
           cell.appendChild(sym);
         }
       });
-      updateCoreLockState(); recalcPhase(); renderHud();
+      updateCoreLockState(); renderHud();
       try { updateDeckPreview?.(); renderCurrentHand?.(); } catch (_) {}
     } finally { runtime.restoring = false; }
   }
@@ -922,11 +997,19 @@
     const cfg = getLevelConfig();
     const results = getStarResults(scores, true);
     const earned = success ? results.filter(r => r.earned).length : 0;
-    return `<div class="w4-round-stars"><div class="w4-round-stars-title"><strong>${escapeHtml(cfg?.title || 'Wereld 4')}</strong><span>${success ? `${earned}/3 sterren` : 'Sterren worden alleen toegekend bij voltooiing'}</span></div><div class="w4-round-star-row">${results.map(r => `<div class="${success && r.earned ? 'is-earned':''}"><b>${success && r.earned ? '★' : '☆'}</b><span>${escapeHtml(r.label)}</span></div>`).join('')}</div></div>`;
+    const rows = results.map(r => {
+      const awarded = success && r.earned;
+      const status = awarded ? 'Gehaald' : r.earned ? 'Hoofddoel ontbreekt' : 'Niet gehaald';
+      return `<div class="${awarded ? 'is-earned' : r.earned ? '' : 'is-missed'}"><b>${awarded ? '★' : r.earned ? '☆' : '×'}</b><span><strong>${escapeHtml(r.label)}</strong>${escapeHtml(r.progress)}<small>${status}</small></span></div>`;
+    }).join('');
+    return `<div class="w4-round-stars">
+      <div class="w4-round-stars-title"><strong>${cfg.id} · ${escapeHtml(cfg.title)}</strong><span>${earned}/${results.length} sterren</span></div>
+      <div class="w4-round-star-row">${rows}</div></div>`;
   }
 
   function cleanup() {
     cleanSpecialCells();
+    document.getElementById('w4-goals')?.close();
     document.getElementById('world4-star-strip')?.remove();
     document.getElementById('world4-phase-bar')?.remove();
     document.body.classList.remove('w4-gate','w4-chain','w4-narrow','w4-sealed','w4-ruin','w4-reveal','w4-citadel','w4-boss');
@@ -934,7 +1017,7 @@
   }
 
   window.LocusWorld4 = {
-    LEVELS, getLevelConfig, getRuntime, resetRuntime, isWorld4,
+    LEVELS, getLevelConfig, getRuntime, resetRuntime, isWorld4, allowedColors,
     isPrimaryComplete, primaryProgressText, getStarResults, commitStars, buildRoundStarsHTML,
     afterBoardBuilt, onKeyActivated, onDoorOpened, onCardPlayed, onBonusUsed, onScoreUpdated,
     isCellBlocked, capturePrePlacementState:captureBoardGateState, restorePrePlacementState:restoreGateState,

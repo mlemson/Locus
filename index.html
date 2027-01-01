@@ -12122,9 +12122,9 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 	</style>
 	<link rel="stylesheet" href="responsive.css?v=20260914-final1">
 	<link rel="stylesheet" href="world-table.css?v=20270104-1">
-	<link rel="stylesheet" href="world4-citadel.css?v=20261220-1">
+	<link rel="stylesheet" href="world4-citadel.css?v=20270105-1">
 	<script src="world-table.js?v=20270104-1"></script>
-	<script src="world4-citadel.js?v=20261220-1"></script>
+	<script src="world4-citadel.js?v=20270105-1"></script>
 	<script src="world4-polish.js?v=20261220-1"></script>
 	<script>
     // Simple menu toggle: toggles .open on #controls and .active on #menu-toggle
@@ -13308,7 +13308,7 @@ let shopLevel2Used = false;
 	// Removed placeMegaBonus - merged into unified shop system
 
 	function openBonusShopModal(specificColor = null) {
-		if (specificColor && !getBonusMeta(specificColor)) return;
+		if (specificColor && !getActiveBonusKeys().includes(specificColor)) return;
 		// Toon de bonus sectie als modal
 		showObjectiveToast('♦ Mega Bonus Shop geopend!');
 		// We hergebruiken de bestaande shop modal maar tonen alleen bonussen
@@ -15230,6 +15230,13 @@ let shopLevel2Used = false;
 		bonusMasteryState[colorKey] = !!upgraded;
 	}
 
+	// Use the level palette, independent of which zone the player is viewing.
+	function getActiveBonusKeys() {
+		if (!window.LocusWorld4?.isWorld4()) return BONUS_ORDER;
+		const colors = window.LocusWorld4.allowedColors();
+		return BONUS_ORDER.filter(key => colors.includes(WORLD4_BONUS_KEY_TO_COLOR[key]));
+	}
+
 	function getBonusMeta(colorKey) {
 		return BONUS_COLOR_CONFIG[colorKey] || null;
 	}
@@ -15448,22 +15455,11 @@ let shopLevel2Used = false;
 		function refreshObjectiveDrivenBonusBias() {
 			try {
 				let chances = computeObjectiveDrivenBonusColorChances();
-				try {
-					const info = (typeof getWorldAndSubLevel === 'function') ? getWorldAndSubLevel(currentLevel) : null;
-					if (Number(info?.world) === 4) {
-						const normalize = c => ({ geel:'yellow', yellow:'yellow', rood:'red', red:'red', groen:'green', green:'green', paars:'purple', purple:'purple', blauw:'blue', blue:'blue' }[String(c||'').toLowerCase()] || null);
-						let raw = [];
-						try { if (typeof world4AllowedColors !== 'undefined' && Array.isArray(world4AllowedColors)) raw = world4AllowedColors.slice(); } catch (_) {}
-						if (!raw.length) {
-							try { raw = window.LocusWorld4?.getLevelConfig?.(currentLevel)?.startColors?.slice?.() || []; } catch (_) {}
-						}
-						const allowed = new Set(raw.map(normalize).filter(Boolean));
-						if (allowed.size) {
-							const source = Array.isArray(chances) ? chances : BONUS_ORDER.map(color => ({ color, weight:1 }));
-							chances = source.filter(entry => allowed.has(String(entry.color || '').toLowerCase()));
-						}
-					}
-				} catch (_) {}
+				if (window.LocusWorld4?.isWorld4()) {
+					const allowed = getActiveBonusKeys();
+					const source = Array.isArray(chances) ? chances : BONUS_ORDER.map(color => ({ color, weight:1 }));
+					chances = source.filter(entry => allowed.includes(entry.color));
+				}
 				if (typeof window !== 'undefined') {
 					window.__objectiveBonusColorChances = Array.isArray(chances) ? chances : null;
 				}
@@ -16294,7 +16290,7 @@ let shopLevel2Used = false;
 
 	document.addEventListener('locus:tutorial-bonus-available', () => {
 		if (!tutorialState.active || tutorialState.bonusReady) return;
-		const hasAnyBonus = BONUS_ORDER.some(key => (bonusInventory[key] || 0) > 0);
+		const hasAnyBonus = getActiveBonusKeys().some(key => (bonusInventory[key] || 0) > 0);
 		if (!hasAnyBonus) return;
 		tutorialState.bonusReady = true;
 		highlightBonusInventory();
@@ -16313,19 +16309,6 @@ let shopLevel2Used = false;
 		if (!container) return;
 		container.innerHTML = '';
 
-		// World 4: only show bonuses for active colors.
-		let world4AllowedBonusKeys = null;
-		try {
-			const info = (typeof getWorldAndSubLevel === 'function') ? getWorldAndSubLevel(currentLevel) : null;
-			const isWorld4 = !!(info && Number(info.world) === 4);
-			if (isWorld4 && Array.isArray(world4AllowedColors) && world4AllowedColors.length) {
-				world4AllowedBonusKeys = BONUS_ORDER.filter(key => {
-					const colorNl = WORLD4_BONUS_KEY_TO_COLOR[key];
-					return !!(colorNl && world4AllowedColors.includes(colorNl));
-				});
-			}
-		} catch (_) {}
-		
 		// Voeg gratis plaatsingen toe (als er zijn)
 		if (freePlacementsRemaining > 0) {
 			const freePlaceButton = document.createElement('button');
@@ -16349,7 +16332,7 @@ let shopLevel2Used = false;
 			container.appendChild(freePlaceButton);
 		}
 		
-		const bonusKeysToRender = world4AllowedBonusKeys || BONUS_ORDER;
+		const bonusKeysToRender = getActiveBonusKeys();
 		bonusKeysToRender.forEach(colorKey => {
 			const meta = getBonusMeta(colorKey);
 			if (!meta) return;
@@ -16386,7 +16369,7 @@ let shopLevel2Used = false;
 
 		// Tutorial hook: zodra er een bonus beschikbaar is, licht de bonusrij op.
 		try {
-			const hasAnyBonus = BONUS_ORDER.some(key => (bonusInventory[key] || 0) > 0);
+			const hasAnyBonus = bonusKeysToRender.some(key => (bonusInventory[key] || 0) > 0);
 			if (hasAnyBonus) {
 				document.dispatchEvent(new CustomEvent('locus:tutorial-bonus-available'));
 			}
@@ -16394,7 +16377,7 @@ let shopLevel2Used = false;
 
 		// Laat alleen in het intro-level de bonusbalk oplichten bij de laatste beurt zodra je een bonus ontvangt.
 		try {
-			const hasAnyBonus = BONUS_ORDER.some(key => (bonusInventory[key] || 0) > 0);
+			const hasAnyBonus = bonusKeysToRender.some(key => (bonusInventory[key] || 0) > 0);
 			const noCardsLeft = Array.isArray(currentHand) && currentHand.length === 0;
 			const noDrawPile = Array.isArray(drawPile) && drawPile.length === 0;
 			const levelNum = (typeof currentLevel !== 'undefined') ? Number(currentLevel) : null;
@@ -16426,7 +16409,7 @@ let shopLevel2Used = false;
 	}
 
 	function addBonusCharge(colorKey, amount = 1, options = {}) {
-		if (!BONUS_COLOR_CONFIG[colorKey]) return 0;
+		if (!getActiveBonusKeys().includes(colorKey)) return 0;
 		const count = Math.max(0, Number(amount) || 0);
 		if (count === 0) return 0;
 		bonusInventory[colorKey] = (bonusInventory[colorKey] || 0) + count;
@@ -16457,7 +16440,7 @@ let shopLevel2Used = false;
 			return true; // Munten zijn al afgeschreven bij aankoop
 		}
 		
-		if (!BONUS_COLOR_CONFIG[colorKey]) return false;
+		if (!getActiveBonusKeys().includes(colorKey)) return false;
 		if ((bonusInventory[colorKey] || 0) <= 0) return false;
 		bonusInventory[colorKey] -= 1;
 		updateBonusInventoryUI();
@@ -16488,7 +16471,7 @@ let shopLevel2Used = false;
 
 	function getBonusKeyFromSymbol(symbolEl) {
 		if (!symbolEl) return null;
-		return BONUS_ORDER.find(key => symbolEl.classList.contains(key)) || null;
+		return getActiveBonusKeys().find(key => symbolEl.classList.contains(key)) || null;
 	}
 
 	function createBonusClaim(cell, symbolEl, colorKey, amount = 1) {
@@ -16533,21 +16516,7 @@ let shopLevel2Used = false;
 	}
 
 	function getEligibleBonusUpgradeColors() {
-		let pool = BONUS_ORDER.filter(key => BONUS_COLOR_CONFIG[key]);
-		try {
-			const info = (typeof getWorldAndSubLevel === 'function') ? getWorldAndSubLevel(currentLevel) : null;
-			if (Number(info?.world) === 4) {
-				const zoneIds = { yellow:'yellow-zone', red:'red-zone', green:'green-zone', purple:'purple-zone', blue:'blue-zone' };
-				const visible = pool.filter(key => {
-					const zone = document.getElementById(zoneIds[key]);
-					if (!zone || zone.hidden) return false;
-					const style = getComputedStyle(zone);
-					return zone.style.display !== 'none' && style.display !== 'none';
-				});
-				if (visible.length) pool = visible;
-			}
-		} catch (_) {}
-		return pool.filter(key => !isBonusUpgraded(key));
+		return getActiveBonusKeys().filter(key => !isBonusUpgraded(key));
 	}
 
 	function grantRandomBonusUpgrade({ silent = false } = {}) {
@@ -19285,7 +19254,7 @@ let shopLevel2Used = false;
 							if (amount) window.LocusTable?.showGain(cell,bonusKey,'+' + amount);
 							if (amount) keyReward = { colorKey:bonusKey, amount };
 							const label = BONUS_COLOR_CONFIG?.[bonusKey]?.label || bonusKey;
-							showObjectiveToast(`🗝️ Bonus gekregen: ${label}`);
+							if (amount) showObjectiveToast(`🗝️ Bonus gekregen: ${label}`);
 						}
 					}
 				} catch (e) {}
@@ -26458,7 +26427,10 @@ function getCollectedCoinCount(scores) {
 		updateUndoButton();
 		updateDrawButtonState();
 		try {
-			if (window.LocusWorld4?.isWorld4?.()) saveGameState();
+			if (window.LocusWorld4?.isWorld4?.()) {
+				window.LocusWorld4.onBonusUsed('purchased');
+				saveGameState();
+			}
 			document.dispatchEvent(new CustomEvent('locus:tutorial-bonus-placed', { detail: { bonusKey: 'purchased' } }));
 		} catch (_) {}
 		return;
@@ -26646,6 +26618,7 @@ function getCollectedCoinCount(scores) {
 		}
 		currentHand = newHand;
 		turnCount += 1;
+		if (window.LocusWorld4?.isWorld4()) window.LocusWorld4.renderHud();
 		bonusUseHintShown = false;
 		updateTurnCounterDisplay();
 		renderCurrentHand();
@@ -26760,8 +26733,9 @@ function getCollectedCoinCount(scores) {
 				break;
 			case 'bonus': {
 				if (scoredPoints) {
+					const pool = getActiveBonusKeys();
 					for (let i = 0; i < BONUS_ECHO_BONUS_REWARD; i += 1) {
-						const key = BONUS_ORDER[Math.floor(Math.random() * BONUS_ORDER.length)];
+						const key = pool[Math.floor(Math.random() * pool.length)];
 						if (key && BONUS_COLOR_CONFIG[key]) bonusRewards.push(key);
 					}
 					if (bonusRewards.length && !window.LocusTable?.enabled()) triggerBonusEchoGoalEffect(placementResult, `+${BONUS_ECHO_BONUS_REWARD}`);
@@ -27175,7 +27149,7 @@ function getCollectedCoinCount(scores) {
 	};
 
 	function getRemainingBonusCharges() {
-		let total = BONUS_ORDER.reduce((sum, key) => sum + (bonusInventory[key] || 0), 0);
+		let total = getActiveBonusKeys().reduce((sum, key) => sum + (bonusInventory[key] || 0), 0);
 		// Include free placements ("Gratis")
 		total += Math.max(0, Number(freePlacementsRemaining) || 0);
 		// Include purchased placement (single pending purchased block)
@@ -27338,7 +27312,7 @@ function getCollectedCoinCount(scores) {
 	  }
 		if (roundModalSummary) {
 		let summaryHTML = buildCardSummaryHTML(score, coins, bonusCoins);
-		if (activeObjective) {
+		if (activeObjective && !window.LocusWorld4?.isWorld4()) {
 			const statusLabel = objectiveCleared ? 'Voltooid' : 'Niet voltooid';
 			const label = document.createElement('span');
 			label.textContent = objectiveLabel + ' · ' + statusLabel;
@@ -31243,14 +31217,16 @@ function isWorld4CardAllowed(cardData) {
 		}
 		if (isWorld4Resume) {
 			try {
-				for (const key of BONUS_ORDER) {
-					bonusInventory[key] = Math.max(0, Number(gameState.bonusInventory?.[key]) || 0);
-				}
 				totalBonusesCollected = Number(gameState.totalBonusesCollected) || 0;
 				coinsCollectedThisLevel = Number(gameState.coinsCollectedThisLevel) || 0;
 				bonusCoinMilestones = Number(gameState.bonusCoinMilestones) || 0;
 				coinsAwardedFromScore = Number(gameState.coinsAwardedFromScore) || 0;
 				window.LocusWorld4?.restoreSaveState?.(savedWorld4State);
+				// Old saves can contain invisible charges for locked zones.
+				const activeKeys = getActiveBonusKeys();
+				for (const key of BONUS_ORDER) {
+					bonusInventory[key] = activeKeys.includes(key) ? Math.max(0, Number(gameState.bonusInventory?.[key]) || 0) : 0;
+				}
 				if (Array.isArray(gameState.activeBoosts)) bonusBoostActiveColors = new Set(gameState.activeBoosts);
 				freePlacementsRemaining = Math.max(0, Number(gameState.freePlacementsRemaining) || 0);
 				window.hasPurchasedPlacement = !!gameState.purchasedPlacement;

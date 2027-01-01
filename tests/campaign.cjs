@@ -192,6 +192,7 @@ const {chromium} = require('playwright');
       finalizeCardPlacement(result,coins);
       freePlacementsRemaining = 1;
       bonusInventory.green = 3;
+      bonusInventory.red = 2; // legacy save with an inactive colour
       saveGameState();
     });
     const resume = await snapshot();
@@ -200,7 +201,7 @@ const {chromium} = require('playwright');
       const restored = await snapshot();
       for (const key of Object.keys(resume)) assert.deepEqual(restored[key],resume[key],'Citadel reload ' + attempt + ' ' + key);
     }
-    assert.deepEqual(await page.evaluate(() => [nonGoldenCardPlayedThisTurn,cardsPlayedThisTurn,freePlacementsRemaining,bonusInventory.green]),[true,1,1,3]);
+    assert.deepEqual(await page.evaluate(() => [nonGoldenCardPlayedThisTurn,cardsPlayedThisTurn,freePlacementsRemaining,bonusInventory.green,bonusInventory.red]),[true,1,1,3,0]);
     const end = await page.evaluate(() => {
       startLevel(1);
       drawPile = [];

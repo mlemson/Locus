@@ -10,6 +10,16 @@ in `index.html`. De nieuwe weergave gebruikt dezelfde spelelementen en handlers.
 
 [Deckoverzicht op telefoon](docs/deck-telefoon.png) · [Deckoverzicht op tablet](docs/deck-tablet.png) · [Kaartkeuze na aankoop](docs/kaartkeuze.png)
 
+## Sterdoelen in wereld 4
+
+Tik op de drie tellers boven het bord voor de voorwaarden en je voortgang.
+Een groen vinkje betekent dat je op koers ligt. Een rood kruis geeft aan
+dat een doel niet meer haalbaar is met de gespeelde zetten. Een te hoge
+score krijgt een oranje waarschuwing zolang de eindscore nog kan veranderen.
+Bij het afronden krijg je alleen sterren als je het hoofddoel hebt gehaald.
+
+[Speelveld op tablet](docs/wereld4-voortgang.png) · [Sterdoelen op telefoon](docs/wereld4-doelen.png)
+
 ## Indeling en bediening
 
 - Tik op de stapel naast je hand om het deck te bekijken. Veeg over de kaarten
