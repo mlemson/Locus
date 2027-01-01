@@ -674,6 +674,48 @@ async function testBonusTools(width,height) {
   console.log('PASS bonus controls, cancel, rotation without mirror, optional cell, placement, undo, free bonus',width);
   await page.close();
 }
+async function testStartPreview(width,height) {
+  const {page,errors}=await open(width,height,true);
+  await page.evaluate(()=>{
+    startLevel(30,{openingSeed:123,openingObjective:'level-30-ultimate-champion'});
+    const card=document.querySelector('#card-options .card-option');
+    const color={name:'groen',code:'#69ad71'},shape=[[1],[1],[1]];
+    card.cardColor=card.cardData.color=color;
+    card.cardShape=card.cardData.matrix=shape;
+    updateCardPattern(card,shape,color);
+  });
+  await page.waitForTimeout(500);
+  if(width<600) await page.locator('.table-tab[aria-controls=green-zone]').tap();
+  const start=page.locator('#green-grid .bold-cell:not(.void-cell,.portal-cell)').first();
+  const card=page.locator('#card-options .card-option').first();
+  const drag=await touchDrag(page);
+  const lift=await page.evaluate(()=>TOUCH_FINGER_LIFT_PX);
+  const style=el=>{
+    const css=getComputedStyle(el);
+    return [css.backgroundImage,css.backgroundColor,css.borderTopColor,css.boxShadow];
+  };
+  const initial=await start.evaluate(style);
+  await drag(card,start,lift,async()=>{
+    if(process.env.SCREENSHOT_DIR) {
+      fs.mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});
+      await page.screenshot({path:path.join(process.env.SCREENSHOT_DIR,'start-'+width+'.png')});
+    }
+    assert.equal(await start.getAttribute('data-placement'),'valid');
+    const other=page.locator('#green-grid [data-placement=valid]:not(.bold-cell)');
+    assert.equal(await other.count(),2);
+    const preview=await start.evaluate(style);
+    assert.deepEqual(preview,await other.first().evaluate(style),'start matches the rest of the piece');
+    assert.notDeepEqual(preview,initial);
+  });
+  assert.equal(await page.locator('#green-grid .cell.active').count(),3);
+  assert.equal(await page.locator('[data-placement]').count(),0);
+  await page.locator('#undo-inline-btn').tap();
+  await page.waitForTimeout(300);
+  assert.deepEqual(await start.evaluate(style),initial,'start marker returns after undo');
+  assert.deepEqual(errors,[]);
+  console.log('PASS level 3.10 start cell preview, placement and undo',width);
+  await page.close();
+}
 async function testTabletPlacement(width,height) {
   const {page,errors}=await open(width,height,true);
   await preparePurpleCard(page);
@@ -883,6 +925,7 @@ async function testTabletPlacement(width,height) {
   await testBonusTools(768,1024);
   await testLoosePiece(390,680);
   await testLoosePiece(768,1024);
+  await testStartPreview(1180,820);
   await testTabletPlacement(1024,768);
   await testTabletPlacement(768,1024);
   const {page,errors}=await open(390,844,true);

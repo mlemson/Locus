@@ -948,7 +948,8 @@ body.table-ui:is(.table-tablet,.table-phone) #table-app#table-app {
     & #rotate-card-btn { grid-column:span 2 !important; }
   }
   & #card-options .card-option, & #bonus-inventory .bonus-badge:enabled { touch-action:none !important; }
-  & .table-zone-frame .cell[data-placement] {
+  /* While dragging, the footprint takes precedence over start and end markers. */
+  & #board .table-zone-frame .cell[data-placement] {
     --tile:var(--piece-tint,var(--zone-tint));
     z-index:6; opacity:1 !important;
     background:linear-gradient(155deg,color-mix(in srgb,var(--tile),white 16%),var(--tile) 46%,color-mix(in srgb,var(--tile),#17244a 25%)) !important;
@@ -956,12 +957,12 @@ body.table-ui:is(.table-tablet,.table-phone) #table-app#table-app {
     outline:1.5px solid white !important; outline-offset:0 !important;
     box-shadow:inset 0 2px 0 #ffffff60,inset 0 -3px 0 #1b194d40,0 3px 7px #16234980 !important;
   }
-  & .table-zone-frame .cell[data-placement=blocked] {
+  & #board .table-zone-frame .cell[data-placement=blocked] {
     background:linear-gradient(145deg,#ffa3a2aa,#c83954bc) !important;
     outline:2px dashed #982c46 !important; outline-offset:-2px !important;
     box-shadow:inset 0 1px 3px #8a143320 !important;
   }
-  & .table-zone-frame .cell[data-placement=optional] { outline-style:dashed !important; opacity:.72 !important; }
+  & #board .table-zone-frame .cell[data-placement=optional] { outline-style:dashed !important; opacity:.72 !important; }
 }
 body.table-tablet #table-app#table-app {
   & :is(#rotate-card-btn,#mirror-card-btn,#new-cards-btn)::before,
