@@ -573,10 +573,9 @@ body.table-ui.table-phone #table-app#table-app .table-tab-score {
 }
 }
 
-/* Stable hitboxes during the deal. Animate opacity, never the geometry of cells. */
+/* Reveal the map as a unit, without a persistent animation on every tile. */
 @media screen {
-  body.table-ui #table-app#table-app .table-zone-frame .cell { animation-name:table-reveal; animation-duration:160ms; animation-delay:0s !important; }
-  @keyframes table-reveal { from { opacity:.45 } }
+  body.table-ui #table-app#table-app .table-zone-frame .cell { animation:none; }
   body.table-ui #table-app#table-app .table-zone-frame > .zone:not(#red-zone) { align-content:safe center; }
   body.table-ui #table-app#table-app .table-zone-label { color:#14283d !important; text-shadow:none !important; font-size:11px; }
   body.table-ui #table-app#table-app .table-zone-score { color:#fff; }
@@ -1426,6 +1425,9 @@ body.table-ui:has(#table-drag-pads[data-active]) #drag-overlay .draggable {
   filter:drop-shadow(0 4px 5px #0b193e55);
   & .preview-cell-wrap > div { outline:1px solid #ffffffeb; box-shadow:inset 0 2px #ffffff50,inset 0 -3px #16234933 !important; }
 }
+
+/* Keep the stacking context stable when the preview raises a tile to z-index 6. */
+body.table-ui :where(.table-zone-frame .cell:not(.void-cell)) { z-index:0; }
 
 /* A footprint moves every frame. Avoid animating the old cells behind it. */
 body:is(.table-tablet,.table-phone).is-pointer-dragging #table-app .table-zone-frame .cell {

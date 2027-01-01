@@ -12121,9 +12121,9 @@ body.mobile-sidebar-layout.mobile-sidebar-layout #ml-sidebar-left #gold-zone #co
 
 	</style>
 	<link rel="stylesheet" href="responsive.css?v=20260914-final1">
-	<link rel="stylesheet" href="world-table.css?v=20270103-1">
+	<link rel="stylesheet" href="world-table.css?v=20270104-1">
 	<link rel="stylesheet" href="world4-citadel.css?v=20261220-1">
-	<script src="world-table.js?v=20270103-1"></script>
+	<script src="world-table.js?v=20270104-1"></script>
 	<script src="world4-citadel.js?v=20261220-1"></script>
 	<script src="world4-polish.js?v=20261220-1"></script>
 	<script>
@@ -26366,7 +26366,6 @@ function getCollectedCoinCount(scores) {
 	  
 	  const inlineButton = true;
 
-	  container.innerHTML = '';
 	  selectedShape = null;
 	  selectedColor = null;
 	  selectedCardId = null;
@@ -26390,13 +26389,14 @@ function getCollectedCoinCount(scores) {
 	  } catch (_) {}
 	  if (lastChanceCard) handToRender = [lastChanceCard];
 	  container.classList.toggle('last-chance-hand', !!lastChanceCard);
-	  handToRender.forEach((cardData, idx) => {
+	  // Build off-screen so card sizing cannot flush a partially dealt hand.
+	  const cards = handToRender.map((cardData, idx) => {
 		if (typeof debugMode !== 'undefined' && debugMode) {
 			console.log(`  Card ${idx}:`, cardData.shapeName, cardData.color?.name);
 		}
-		const cardElement = createCardElement(cardData, inlineButton);
-		container.appendChild(cardElement);
+		return createCardElement(cardData, inlineButton);
 	  });
+	  container.replaceChildren(...cards);
 	  
 	  if (typeof debugMode !== 'undefined' && debugMode) {
 		console.log('🎴 Rendered', currentHand.length, 'cards to hand. Container children:', container.children.length);
@@ -26414,8 +26414,11 @@ function getCollectedCoinCount(scores) {
 	  }
 
 	  placeActionButtons();
-	  applyCardSizing();
-	  applyMobileHandFitForFiveCards();
+	  // The table sizes the new hand together once all cards have been added.
+	  if (!window.LocusTable?.enabled()) {
+		applyCardSizing();
+		applyMobileHandFitForFiveCards();
+	  }
 	  // Mobile UX: show max ~3 cards and allow horizontal scroll with arrows.
 	  try {
 		container.scrollLeft = 0;
@@ -32136,7 +32139,8 @@ document.addEventListener('pointerdown', ev => {
 	  const cardColor = cardData?.color || selectedCard.cardColor || selectedColor;
 	  selectedCard.cardColor = cardColor;
 	  updateCardPattern(selectedCard, newShape, cardColor);
-	  applyCardSizing();
+	  if (window.LocusTable?.enabled()) window.LocusTable.fitCards();
+	  else applyCardSizing();
 	  
 	  // Update floating preview direct met nieuwe shape
 	  if (floatingPreviewActive) {
@@ -32196,7 +32200,8 @@ document.addEventListener('pointerdown', ev => {
 	  const cardColor = cardData?.color || selectedCard.cardColor || selectedColor;
 	  selectedCard.cardColor = cardColor;
 	  updateCardPattern(selectedCard, newShape, cardColor);
-	  applyCardSizing();
+	  if (window.LocusTable?.enabled()) window.LocusTable.fitCards();
+	  else applyCardSizing();
 	  
 	  // Update floating preview direct met nieuwe shape
 	  if (floatingPreviewActive) {

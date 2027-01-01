@@ -48,6 +48,63 @@ async function preparePurpleCard(page) {
     updateCardPattern(card,shape,color);
   });
 }
+// Count work, not milliseconds. A slow test runner should give the same result.
+async function testBoardUpdates() {
+  const {page,errors}=await open(1180,820,true);
+  await page.evaluate(()=>startLevel(30,{openingSeed:123,openingObjective:'level-30-ultimate-champion'}));
+  await page.waitForTimeout(1000);
+  const stats=await page.evaluate(async()=>{
+    const zone=document.getElementById('green-zone');
+    const frame=zone.closest('.table-zone-frame');
+    const next=()=>new Promise(requestAnimationFrame);
+    const measured=[];
+    const original=Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect=function(){
+      if(this.classList.contains('cell')) measured.push(this);
+      return original.call(this);
+    };
+    const edges=[];
+    try {
+      for(const top of [0,zone.scrollHeight,0]) {
+        zone.scrollTop=top;
+        await next();
+        await next();
+        edges.push([frame.classList.contains('more-top'),frame.classList.contains('more-bottom')]);
+      }
+      renderCurrentHand();
+      await next();
+      await next();
+      return {edges,reads:measured.length,animations:document.getAnimations().filter(a=>a.effect.target?.matches('.cell')).length};
+    } finally {Element.prototype.getBoundingClientRect=original;}
+  });
+  assert.deepEqual(stats.edges,[[false,true],[true,false],[false,true]]);
+  assert.equal(stats.reads,0,'scroll and hand changes reuse the measured map');
+  assert.equal(stats.animations,0,'no persistent tile animations');
+  await preparePurpleCard(page);
+  await page.locator('#card-options .card-option').first().tap();
+  const checks=await page.evaluate(()=>{
+    let hits=0;
+    const original=document.elementFromPoint;
+    document.elementFromPoint=function(x,y){hits++;return original.call(this,x,y)};
+    const bounds=x=>document.querySelector('#purple-grid [data-x="'+x+'"][data-y="6"]').getBoundingClientRect();
+    const a=bounds(6),b=bounds(7);
+    try {
+      for(const r of [a,b]) for(let dx=-2;dx<=2;dx++) {
+        LocusTable.dragPreview(r.left+r.width/2+dx,r.top+r.height/2,0);
+      }
+      const cells=document.querySelectorAll('[data-placement]');
+      return {hits,count:cells.length};
+    } finally {
+      document.elementFromPoint=original;
+      LocusTable.clearDraft();
+    }
+  });
+  assert.deepEqual(checks,{hits:2,count:3},'one hit test per tile interior');
+  assert.equal(await page.locator('[data-placement]').count(),0);
+  assert.deepEqual(errors,[]);
+  console.log('PASS scroll bounds, hand updates and drag hit tests');
+  await page.close();
+}
 async function testTabletViews(width,height) {
   const {page,errors}=await open(width,height,true);
   const fields=page.locator('.table-zone-frame:visible');
@@ -1037,6 +1094,7 @@ async function testTabletPlacement(width,height) {
     console.log(`PASS layout ${width}x${height}`);
     await page.close();
   }
+  await testBoardUpdates();
   for (const [w,h] of [[1024,768],[768,1024],[960,540],[600,960]]) await testTabletViews(w,h);
   for (const [w,h] of [[390,765],[768,1024],[1024,768],[844,390]]) await testTurnPad(w,h);
   for (const [w,h] of [[1180,820],[768,1024]]) await testTabletZoomAndEndBlock(w,h);

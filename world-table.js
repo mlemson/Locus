@@ -123,6 +123,10 @@
     tools.style.top=clamp(beside!==null ? top+(h-th)/2 :
       below+th+4<=board.bottom ? below : top-th-10,board.top+4,board.bottom-th-4)+'px';
   }
+  function resetMark(cell) {
+    cell.removeAttribute('data-placement');
+    cell.style.removeProperty('--piece-tint');
+  }
   function clearDraft(replacing = false) {
     if (loose) {
       loose.piece.remove();
@@ -130,10 +134,7 @@
       loose=null;
     }
     if (!draft) return;
-    for (const c of draft.cells) {
-      c.removeAttribute('data-placement');
-      c.style.removeProperty('--piece-tint');
-    }
+    for (const cell of draft.cells) resetMark(cell);
     draft = null;
     if (!replacing) updateCardReward();
   }
@@ -164,7 +165,7 @@
     const source = selectedPiece();
     if (!anchor || !source || !selectedShape || !selectedColor) return clearDraft();
     if (draft?.anchor === anchor && draft.shape === selectedShape && draft.source === source) return;
-    clearDraft(true);
+    if (loose) clearDraft(true);
     const zone = anchor.closest('.zone');
     const center = shapeCenter();
     const x = Number(anchor.dataset.x) - center.x;
@@ -172,22 +173,31 @@
     const matches = selectedColor.name === 'multikleur' || selectedColor.name === zone.dataset.color;
     const pending = matches && validPlacementCells(zone,x,y,selectedShape);
     const valid = !!pending;
-    if (!valid && anchor.classList.contains('void-cell')) return updateCardReward();
+    if (!valid && anchor.classList.contains('void-cell')) return clearDraft();
     const cells = [];
-    selectedShape.forEach((row,j) => row.forEach((value,i) => {
-      if (!value) return;
-      const cell = getCell(zone,x+i,y+j);
-      if (!cell || (isOptionalShapeCell(value) &&
-          (cell.classList.contains('active') || (valid && !pending.optionalCells.includes(cell))))) return;
-      if (selectedColor.name !== 'multikleur') cell.style.setProperty('--piece-tint',selectedColor.code);
-      cell.dataset.placement = !valid ? 'blocked' : isOptionalShapeCell(value) ? 'optional' : 'valid';
+    const tint = selectedColor.name === 'multikleur' ? '' : selectedColor.code;
+    const mark = (cell,state) => {
+      // Neighbouring footprints usually overlap. Preserve unchanged tiles.
+      if (cell.dataset.placement !== state) cell.dataset.placement = state;
+      if (!draft || tint !== draft.tint || !draft.cells.includes(cell)) {
+        if (tint) cell.style.setProperty('--piece-tint',tint);
+        else cell.style.removeProperty('--piece-tint');
+      }
       cells.push(cell);
-    }));
-    if (!cells.length) {
-      anchor.dataset.placement = 'blocked';
-      cells.push(anchor);
+    };
+    if (valid) {
+      for (const cell of pending) mark(cell,'valid');
+      for (const cell of pending.optionalCells) if (!cell.classList.contains('active')) mark(cell,'optional');
+    } else {
+      selectedShape.forEach((row,j) => row.forEach((value,i) => {
+        if (!value) return;
+        const cell = getCell(zone,x+i,y+j);
+        if (cell && !(isOptionalShapeCell(value) && cell.classList.contains('active'))) mark(cell,'blocked');
+      }));
+      if (!cells.length) mark(anchor,'blocked');
     }
-    draft = {anchor,zone,x,y,cells,valid,shape:selectedShape,source};
+    if (draft) for (const cell of draft.cells) if (!cells.includes(cell)) resetMark(cell);
+    draft = {anchor,zone,x,y,cells,valid,shape:selectedShape,source,tint};
     if (source.reward) updateCardReward();
   }
   // Release only plays the visible footprint. Never search for a different
@@ -306,11 +316,19 @@
     };
   }
   function dragPreview(x,y,lift) {
+    // Reuse a direct hit inside the same tile, never in the gutter, on a
+    // rounded corner, or after the zone moved beneath the pointer.
+    const r = draft?.hitRect;
+    if (r && draft.shape === selectedShape && draft.source === selectedPiece() &&
+        x > r.left+3 && x < r.right-3 && y-lift > r.top+3 && y-lift < r.bottom-3) return true;
     // Bridge the 2px grid gutters. Fall back to the fingertip along the top edge.
     for (const [dx,dy] of [[0,-lift],[-2,-lift-2],[2,2-lift],[0,0]]) {
       const anchor = placementAnchor(document.elementFromPoint(x+dx,y+dy),x+dx,y+dy);
       if (anchor) {
+        const direct = !dx && dy === -lift && !anchor.classList.contains('void-cell');
+        const rect = direct && draft?.anchor !== anchor ? anchor.getBoundingClientRect() : null;
         previewAt(anchor);
+        if (draft && rect) draft.hitRect = rect;
         return !!draft;
       }
     }
@@ -543,12 +561,15 @@
       frames.set(key, {frame, zone, cues, tab, info, generation: null});
       new ResizeObserver(schedule).observe(zone);
       new MutationObserver(records => {
-        if (records.some(record => [...record.addedNodes].some(node =>
-          node.nodeType === 1 && (node.matches?.('.cell') || node.querySelector?.('.cell'))))) {
+        // Symbols, scores and placement effects don't resize a grid.
+        const structural = node => node.nodeType === 1 &&
+          (node.matches('.cell,.grid,[data-subgrid]') || node.querySelector('.cell'));
+        if (records.some(r => r.type === 'attributes' ||
+            [...r.addedNodes].some(structural) || [...r.removedNodes].some(structural))) {
           frames.get(key).needsSizing = true;
+          schedule();
         }
-        schedule();
-      }).observe(zone, {childList:true, subtree:true});
+      }).observe(zone, {childList:true, subtree:true, attributes:true, attributeFilter:['data-disabled']});
     });
     const details = button('Toon scores per kleur', 'Scores per kleur', 'table-score-details');
     details.setAttribute('aria-expanded', 'false');
@@ -564,11 +585,10 @@
     new MutationObserver(records => {
       if (!enabled()) return;
       updateCardReward();
-      if (records.some(r => r.target === $('card-options'))) schedule();
-      else {
-        updateCancel();
-        if (records.some(r => r.type === 'childList')) positionLoosePiece();
-      }
+      updateCancel();
+      // ResizeObserver handles any resulting change to the board itself.
+      if (records.some(r => r.target === $('card-options'))) fitCards();
+      if (records.some(r => r.type === 'childList')) positionLoosePiece();
     }).observe($('card-options'), {childList:true, subtree:true, attributes:true, attributeFilter:['class']});
   }
   function updateColorScores() {
@@ -584,28 +604,35 @@
     const item = frames.get(key);
     if (!item) return;
     const {zone, frame, cues} = item;
-    // Scrollable padding and invisible grid placeholders are not playable space.
-    const rect = zone.getBoundingClientRect();
-    const left = rect.left + zone.clientLeft, top = rect.top + zone.clientTop;
-    const right = left + zone.clientWidth, bottom = top + zone.clientHeight;
-    const edges = {left:false, top:false, right:false, bottom:false};
-    if (zone.clientWidth && zone.clientHeight &&
-        (zone.scrollWidth > zone.clientWidth + 2 || zone.scrollHeight > zone.clientHeight + 2)) {
+    if (draft) draft.hitRect = null;
+    const w = zone.clientWidth, h = zone.clientHeight;
+    const x = zone.scrollLeft, y = zone.scrollTop;
+    const maxX = zone.scrollWidth - w, maxY = zone.scrollHeight - h;
+    // Keep the playable bounds in scroll coordinates. A native scroll only
+    // moves the viewport, including when a map has invisible outer rows.
+    if (!item.bounds && w && h && (maxX > 2 || maxY > 2)) {
+      const rect = zone.getBoundingClientRect();
+      const left = rect.left + zone.clientLeft - x, top = rect.top + zone.clientTop - y;
+      const bounds = {left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity};
       for (const cell of zone.querySelectorAll('.cell:not(.void-cell):not([data-disabled=true])')) {
-        if (!cell.getClientRects().length || getComputedStyle(cell).visibility === 'hidden') continue;
         const b = cell.getBoundingClientRect();
-        edges.left ||= b.left < left - 2;
-        edges.right ||= b.right > right + 2;
-        edges.top ||= b.top < top - 2;
-        edges.bottom ||= b.bottom > bottom + 2;
+        if (!b.width || !b.height || getComputedStyle(cell).visibility === 'hidden') continue;
+        bounds.left = Math.min(bounds.left,b.left-left);
+        bounds.top = Math.min(bounds.top,b.top-top);
+        bounds.right = Math.max(bounds.right,b.right-left);
+        bounds.bottom = Math.max(bounds.bottom,b.bottom-top);
       }
-      edges.left &&= zone.scrollLeft > 2;
-      edges.top &&= zone.scrollTop > 2;
-      edges.right &&= zone.scrollWidth - zone.clientWidth - zone.scrollLeft > 2;
-      edges.bottom &&= zone.scrollHeight - zone.clientHeight - zone.scrollTop > 2;
+      item.bounds = bounds;
     }
+    const b = item.bounds;
+    const edges = {
+      left:!!b && x > 2 && b.left < x-2,
+      right:!!b && maxX-x > 2 && b.right > x+w+2,
+      top:!!b && y > 2 && b.top < y-2,
+      bottom:!!b && maxY-y > 2 && b.bottom > y+h+2
+    };
     for (const [dir, more] of Object.entries(edges)) {
-      cues[dir].hidden = !more || !zone.clientWidth;
+      if (cues[dir].hidden === more) cues[dir].hidden = !more;
       frame.classList.toggle(`more-${dir}`, more);
     }
     zone.classList.toggle('table-scrollable', Object.values(edges).some(Boolean));
@@ -859,15 +886,18 @@
     if (hint.lastChild.textContent !== reward.result) hint.lastChild.textContent = reward.result;
   }
   function fitCards() {
-    document.querySelectorAll('#card-options .card-option').forEach(card => {
+    const sizes = [...document.querySelectorAll('#card-options .card-option')]
+      .map(card => ({card,w:card.clientWidth,h:card.clientHeight}));
+    sizes.forEach(({card,w,h}) => {
+      if (!w || !h) return;
       const cols = Number(card.dataset.shapeCols) || 3, rows = Number(card.dataset.shapeRows) || 4;
-      const w = card.clientWidth, h = card.clientHeight;
       const insetX = tablet ? 12 : 24;
       let insetY = tablet ? 16 : 30;
       if (card.reward) {
         const full = w >= 107 && h >= 110;
         const compact = w >= 78 && h >= 72;
-        card.dataset.legend = full ? 'full' : compact ? 'compact' : 'tiny';
+        const legend = full ? 'full' : compact ? 'compact' : 'tiny';
+        if (card.dataset.legend !== legend) card.dataset.legend = legend;
         const label = card.querySelector('.reward-short');
         const narrow = w < (card.reward.type === 'bonus' ? 128 : 109);
         const text = narrow && card.reward.mini ? card.reward.mini : card.reward.short;
@@ -1053,7 +1083,7 @@
     // A tablet with browser bars can still use the compact hand and a multi-zone board.
     tablet = coarseTouch && shortSide >= 500 && longSide >= 700 && longSide <= 1600;
     phone = compact && !tablet;
-    document.body.classList.add('table-ui');
+    document.body.classList.toggle('table-ui',true);
     document.body.classList.toggle('table-phone', phone);
     document.body.classList.toggle('table-tablet', tablet);
     document.body.classList.toggle('table-landscape', phone && innerWidth > innerHeight);
@@ -1172,17 +1202,12 @@
       setStyleIfChanged(zone.style, '--table-cell-size', cellSize);
       setStyleIfChanged(zone.style, '--board-grid-gap', tablet && key === 'purple' && cell < 20 ? '1px' : '2px');
       const generation = zone.querySelector('.cell');
-      // A score, card, or focus change does not alter the grid. Resize its
-      // thousands of cells only for a new board or an actual size change.
-      if (generation && (item.needsSizing || item.sizedGeneration !== generation || item.sizedCellSize !== cellSize || generation.style.width !== cellSize)) {
-        zone.querySelectorAll('.cell, .root-cell').forEach(c => {
-          c.style.width = cellSize;
-          c.style.height = cellSize;
-          c.style.minWidth = cellSize;
-          c.style.minHeight = cellSize;
-          c.style.maxWidth = cellSize;
-          c.style.maxHeight = cellSize;
-        });
+      // CSS sizes all tiles from the zone variable. Only absolute grids
+      // need explicit dimensions to reserve space for scrolling.
+      if (generation && (item.needsSizing || item.sizedGeneration !== generation || item.sizedCellSize !== cellSize)) {
+        if (item.sizedGeneration !== generation && !item.frame.hidden && !reducedMotion()) {
+          zone.animate?.([{opacity:.55},{opacity:1}],{duration:160,easing:'ease-out'});
+        }
         // Root grids are absolutely positioned; preserve their original logical coordinates.
         zone.querySelectorAll('.grid, [data-subgrid]').forEach(g => {
           if (g.querySelector('.root-cell')) {
@@ -1215,6 +1240,7 @@
           zone.scrollLeft = 0;
         }
       }
+      item.bounds = null;
       updateEdges(key);
     }
     if (padState) {
